@@ -5,7 +5,9 @@
 ### Dinas Pendidikan Provinsi Sumatera Utara
 
 <p>
-  <img src="https://img.shields.io/badge/PORTAL%20RESMI-SIDILAGA%20DISDIKPROVSU-15803d?style=for-the-badge" alt="Portal Resmi SIDILAGA" />
+  <a href="https://sidilaga-disdik.vercel.app/" target="_blank">
+    <img src="https://img.shields.io/badge/PORTAL%20RESMI-SIDILAGA--DISDIK.VERCEL.APP-15803d?style=for-the-badge" alt="Portal Resmi SIDILAGA" />
+  </a>
   <img src="https://img.shields.io/badge/INTEGRASI-SIMGAJI%20TASPEN%20%26%20E--ARSIP-1e3a8a?style=for-the-badge" alt="Integrasi SIMGAJI Taspen & E-Arsip" />
 </p>
 <p>
