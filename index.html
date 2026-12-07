@@ -3518,8 +3518,8 @@
             <section class="page-section" id="page-rekap">
                 <div class="page-header">
                     <div>
-                        <h2>Rekapitulasi Bulanan</h2>
-                        <p>Rangkuman data layanan penggajian ASN per bulan &amp; matriks tahunan</p>
+                        <h2>Rekapitulasi Bulanan &amp; Tahunan</h2>
+                        <p>Rangkuman data layanan penggajian ASN per bulan &amp; laporan tahunan (Januari s/d Desember)</p>
                     </div>
                     <div class="header-actions">
                         <select class="form-control form-control-sm" id="rekapFilterTahun"
@@ -5217,14 +5217,172 @@
             return '';
         }
 
+        var OFFICIAL_SIGNATORIES = {
+            pengelolaGaji: {
+                jabatan: 'PENGELOLA GAJI',
+                nama: 'DAHLIA ISTIQMA, SE',
+                pangkat: 'Penata / III.c',
+                nip: 'NIP. 198103092012122002'
+            },
+            kasubbagKeuangan: {
+                jabatan: 'KASUBBAG KEUANGAN',
+                nama: 'FAISYAL HARTAWAN ISMA, SE, M.E',
+                pangkat: 'Penata Tingkat I / III.d',
+                nip: 'NIP. 197606262011011002'
+            },
+            sekretaris: {
+                labelAtas: 'MENGETAHUI',
+                jabatan: 'SEKRETARIS',
+                nama: 'NELLY GRACE SIPAYUNG, S.STP M.Si',
+                pangkat: 'Pembina Tingkat I / IV.b',
+                nip: 'NIP. 198403282003122001'
+            }
+        };
+
+        var NAMA_BULAN_ID = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+        var NAMA_BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        function formatTanggalIndonesiaUpper(dateObj) {
+            var d = dateObj || new Date();
+            return d.getDate() + ' ' + NAMA_BULAN_ID[d.getMonth()].toUpperCase() + ' ' + d.getFullYear();
+        }
+
+        function getBeritaAcaraDateLabel(tahunStr) {
+            var now = new Date();
+            var currentYear = String(now.getFullYear());
+            if (tahunStr && String(tahunStr) !== currentYear) {
+                return '31 DESEMBER ' + String(tahunStr);
+            }
+            return formatTanggalIndonesiaUpper(now);
+        }
+
+        function getOfficialSignatureCss() {
+            return '.ba-sign-wrap { margin-top: 24px; page-break-inside: avoid; font-family: "Times New Roman", Times, serif; font-size: 11.5px; color: #111; }' +
+                '.ba-date { text-align: center; font-weight: 700; margin-bottom: 12px; letter-spacing: 0.3px; }' +
+                '.ba-top-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 0 24px; }' +
+                '.ba-box { width: 42%; text-align: center; }' +
+                '.ba-bottom { width: 52%; margin: 18px auto 0; text-align: center; }' +
+                '.ba-role { font-weight: 700; line-height: 1.35; }' +
+                '.ba-space { height: 54px; }' +
+                '.ba-name { font-weight: 700; text-decoration: underline; }' +
+                '.ba-rank, .ba-nip { font-size: 11px; line-height: 1.35; }';
+        }
+
+        function buildOfficialSignatureHtml(tglUpper) {
+            var s = OFFICIAL_SIGNATORIES;
+            return '<div class="ba-sign-wrap">' +
+                '<div class="ba-date">MEDAN, ' + escapeHtml(tglUpper) + '</div>' +
+                '<div class="ba-top-grid">' +
+                '<div class="ba-box">' +
+                '<div class="ba-role">' + escapeHtml(s.pengelolaGaji.jabatan) + '</div>' +
+                '<div class="ba-space"></div>' +
+                '<div class="ba-name">' + escapeHtml(s.pengelolaGaji.nama) + '</div>' +
+                '<div class="ba-rank">' + escapeHtml(s.pengelolaGaji.pangkat) + '</div>' +
+                '<div class="ba-nip">' + escapeHtml(s.pengelolaGaji.nip) + '</div>' +
+                '</div>' +
+                '<div class="ba-box">' +
+                '<div class="ba-role">' + escapeHtml(s.kasubbagKeuangan.jabatan) + '</div>' +
+                '<div class="ba-space"></div>' +
+                '<div class="ba-name">' + escapeHtml(s.kasubbagKeuangan.nama) + '</div>' +
+                '<div class="ba-rank">' + escapeHtml(s.kasubbagKeuangan.pangkat) + '</div>' +
+                '<div class="ba-nip">' + escapeHtml(s.kasubbagKeuangan.nip) + '</div>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ba-bottom">' +
+                '<div class="ba-role">' + escapeHtml(s.sekretaris.labelAtas) + '<br>' + escapeHtml(s.sekretaris.jabatan) + '</div>' +
+                '<div class="ba-space"></div>' +
+                '<div class="ba-name">' + escapeHtml(s.sekretaris.nama) + '</div>' +
+                '<div class="ba-rank">' + escapeHtml(s.sekretaris.pangkat) + '</div>' +
+                '<div class="ba-nip">' + escapeHtml(s.sekretaris.nip) + '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        /**
+         * Cetak dokumen HTML menjadi PDF tanpa window.open() sehingga TIDAK PERNAH
+         * terblokir oleh popup blocker browser maupun kebijakan sandbox iframe.
+         */
+        function printHtmlDocument(html, docTitle) {
+            try {
+                var existing = document.getElementById('sidilagaPrintFrame');
+                if (existing && existing.parentNode) {
+                    existing.parentNode.removeChild(existing);
+                }
+
+                var iframe = document.createElement('iframe');
+                iframe.id = 'sidilagaPrintFrame';
+                iframe.setAttribute('aria-hidden', 'true');
+                iframe.style.position = 'fixed';
+                iframe.style.right = '0';
+                iframe.style.bottom = '0';
+                iframe.style.width = '1px';
+                iframe.style.height = '1px';
+                iframe.style.border = '0';
+                iframe.style.opacity = '0';
+                iframe.style.pointerEvents = 'none';
+                document.body.appendChild(iframe);
+
+                var doc = iframe.contentWindow.document;
+                doc.open();
+                doc.write(html);
+                doc.close();
+
+                var origTitle = document.title;
+                var printed = false;
+                var restored = false;
+
+                var restoreTitle = function () {
+                    if (restored) return;
+                    restored = true;
+                    document.title = origTitle;
+                };
+
+                var doPrint = function () {
+                    if (printed) return;
+                    printed = true;
+                    try {
+                        if (docTitle) document.title = docTitle;
+                        iframe.contentWindow.onafterprint = restoreTitle;
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                        setTimeout(restoreTitle, 3000);
+                    } catch (err) {
+                        restoreTitle();
+                        showToast('Gagal membuka dialog cetak PDF: ' + (err && err.message ? err.message : err), 'error');
+                    }
+                };
+
+                var imgs = doc.getElementsByTagName('img');
+                if (imgs && imgs.length > 0) {
+                    var loadedCount = 0;
+                    var totalImgs = imgs.length;
+                    var onImgDone = function () {
+                        loadedCount++;
+                        if (loadedCount >= totalImgs) setTimeout(doPrint, 120);
+                    };
+                    for (var i = 0; i < totalImgs; i++) {
+                        if (imgs[i].complete) {
+                            onImgDone();
+                        } else {
+                            imgs[i].addEventListener('load', onImgDone);
+                            imgs[i].addEventListener('error', onImgDone);
+                        }
+                    }
+                    setTimeout(doPrint, 1200);
+                } else {
+                    setTimeout(doPrint, 150);
+                }
+            } catch (e) {
+                showToast('Gagal menyiapkan dokumen cetak PDF: ' + (e && e.message ? e.message : e), 'error');
+            }
+        }
+
         function printDigitalReceipt(item) {
             if (!item || !item.id) {
                 showToast('Data berkas untuk resi tidak ditemukan.', 'error');
-                return;
-            }
-            var printWin = window.open('', '_blank', 'width=820,height=720');
-            if (!printWin) {
-                showToast('Popup cetak resi diblokir browser. Mohon izinkan pop-up lalu coba lagi.', 'warning', 'Popup Diblokir');
                 return;
             }
 
@@ -5312,17 +5470,7 @@
                 '<div class="ttd">Medan, ' + escapeHtml(tglCetak) + '<br><strong>Petugas Penerima Berkas</strong><div class="ttd-space"></div><strong>' + escapeHtml(item.operator || (SESSION && SESSION.nama) || 'Petugas SIDILAGA') + '</strong></div>' +
                 '</div></div></body></html>';
 
-            printWin.document.write(html);
-            printWin.document.close();
-            printWin.focus();
-            var printed = false;
-            var triggerPrint = function () {
-                if (printed) return;
-                printed = true;
-                try { printWin.print(); } catch (e) { /* abaikan */ }
-            };
-            printWin.onload = function () { setTimeout(triggerPrint, 250); };
-            setTimeout(triggerPrint, 1600);
+            printHtmlDocument(html, 'Tanda_Terima_SIDILAGA_' + String(item.id || ''));
         }
 
         function onJenisLayananChange() {
@@ -6412,9 +6560,10 @@
         }
 
         // ============================================================
-        // REKAP BULANAN — Monthly Summary
+        // REKAP BULANAN & TAHUNAN — Monthly & Annual Summary
         // ============================================================
         var monthlyRecapData = [];
+        var rekapFilterInitialized = false;
 
         function loadMonthlyRecap() {
             showLoading();
@@ -6434,16 +6583,34 @@
                 .getMonthlyRecapData(SESSION.token);
         }
 
+        function getSelectedAnnualYear() {
+            var tahunSel = document.getElementById('rekapFilterTahun');
+            if (tahunSel && tahunSel.value) return String(tahunSel.value);
+            return String(new Date().getFullYear());
+        }
+
         function populateRekapFilters() {
             var tahunSel = document.getElementById('rekapFilterTahun');
             if (!tahunSel) return;
 
+            var currentYear = String(new Date().getFullYear());
             var prevTahun = tahunSel.value;
-            var years = Array.from(new Set(monthlyRecapData.map(function (m) { return String(m.bulan || '').slice(0, 4); }).filter(Boolean))).sort().reverse();
+            var yearSet = new Set(monthlyRecapData.map(function (m) { return String(m.bulan || '').slice(0, 4); }).filter(Boolean));
+            yearSet.add(currentYear);
+            var years = Array.from(yearSet).sort().reverse();
+
             tahunSel.innerHTML = '<option value="">Semua Tahun</option>' + years.map(function (y) {
-                return '<option value="' + escapeHtml(y) + '">' + escapeHtml(y) + '</option>';
+                return '<option value="' + escapeHtml(y) + '">' + escapeHtml(y) + (y === currentYear ? ' (Tahun Berjalan)' : '') + '</option>';
             }).join('');
-            if (prevTahun && years.indexOf(prevTahun) !== -1) tahunSel.value = prevTahun;
+
+            if (!rekapFilterInitialized) {
+                tahunSel.value = currentYear;
+                rekapFilterInitialized = true;
+            } else if (prevTahun && years.indexOf(prevTahun) !== -1) {
+                tahunSel.value = prevTahun;
+            } else {
+                tahunSel.value = '';
+            }
 
             syncRekapBulanOptions();
         }
@@ -6485,15 +6652,169 @@
                 : '<span class="material-icons-round">expand_more</span> Lihat Rincian';
         }
 
-        function renderMonthlyRecap() {
-            var container = document.getElementById('rekapContent');
-            if (monthlyRecapData.length === 0) {
-                container.innerHTML = '<div class="glass-card"><div class="empty-state"><span class="material-icons-round">assignment</span><h3>Belum Ada Data</h3><p>Belum ada data layanan yang tercatat.</p></div></div>';
-                return;
+        function parseDisplayDateSortKey(ddmmyyyy) {
+            var p = String(ddmmyyyy || '').split('/');
+            if (p.length === 3) return p[2] + p[1].padStart(2, '0') + p[0].padStart(2, '0');
+            return String(ddmmyyyy || '');
+        }
+
+        function buildAnnualRecap(tahun) {
+            var targetYear = String(tahun || new Date().getFullYear());
+            var monthLookup = {};
+            monthlyRecapData.forEach(function (m) {
+                if (String(m.bulan || '').slice(0, 4) === targetYear) {
+                    monthLookup[m.bulan] = m;
+                }
+            });
+
+            var months = [];
+            var totals = {
+                total: 0, skpp: 0, perubahan: 0, kekurangan: 0, administrasi: 0,
+                selesai: 0, belumSelesai: 0, persenSelesai: 0, bulanAktif: 0
+            };
+
+            // Siapkan urutan layanan baku dari kategoriLayananMapGlobal
+            var serviceRowsMap = {};
+            var serviceOrder = [];
+            var katMap = window.kategoriLayananMapGlobal || {};
+            Object.keys(katMap).forEach(function (kat) {
+                var arr = Array.isArray(katMap[kat]) ? katMap[kat] : [];
+                arr.forEach(function (item) {
+                    var nama = (typeof item === 'string') ? item : (item && item.nama ? item.nama : '');
+                    if (!nama) return;
+                    if (!serviceRowsMap[nama]) {
+                        serviceRowsMap[nama] = {
+                            kategori: kat,
+                            layanan: nama,
+                            counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                            total: 0
+                        };
+                        serviceOrder.push(nama);
+                    }
+                });
+            });
+
+            // Siapkan urutan wilayah baku (Cabdis I-XIV + Dinas + UPTD)
+            var wilayahMap = {};
+            var wilayahOrder = CABDIS_ORDER.slice();
+            wilayahOrder.forEach(function (w) {
+                wilayahMap[w] = {
+                    satuanKerja: w, total: 0, skpp: 0, perubahan: 0,
+                    kekurangan: 0, administrasi: 0, selesai: 0, persenSelesai: 0
+                };
+            });
+
+            var colTotals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            var allEntries = [];
+
+            for (var idx = 0; idx < 12; idx++) {
+                var mm = (idx + 1 < 10 ? '0' : '') + (idx + 1);
+                var key = targetYear + '-' + mm;
+                var src = monthLookup[key] || null;
+                var total = src ? (src.total || 0) : 0;
+                var skpp = src ? (src.skpp || 0) : 0;
+                var perubahan = src ? (src.perubahan || 0) : 0;
+                var kekurangan = src ? (src.kekurangan || 0) : 0;
+                var administrasi = src ? (src.administrasi || 0) : 0;
+                var selesai = src ? (src.selesai || 0) : 0;
+                var belumSelesai = Math.max(0, total - selesai);
+                var persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
+                var entries = src && Array.isArray(src.entries) ? src.entries.slice() : [];
+
+                // Urutkan kronologis di dalam bulan
+                entries.sort(function (a, b) {
+                    return parseDisplayDateSortKey(a.timestamp).localeCompare(parseDisplayDateSortKey(b.timestamp));
+                });
+
+                if (total > 0) totals.bulanAktif++;
+                totals.total += total;
+                totals.skpp += skpp;
+                totals.perubahan += perubahan;
+                totals.kekurangan += kekurangan;
+                totals.administrasi += administrasi;
+                totals.selesai += selesai;
+                totals.belumSelesai += belumSelesai;
+
+                months.push({
+                    index: idx,
+                    bulan: key,
+                    namaBulan: NAMA_BULAN_ID[idx],
+                    label: NAMA_BULAN_ID[idx] + ' ' + targetYear,
+                    total: total,
+                    skpp: skpp,
+                    perubahan: perubahan,
+                    kekurangan: kekurangan,
+                    administrasi: administrasi,
+                    selesai: selesai,
+                    belumSelesai: belumSelesai,
+                    persenSelesai: persen,
+                    entries: entries
+                });
+
+                entries.forEach(function (e) {
+                    allEntries.push(e);
+
+                    // Hitung matriks jenis layanan
+                    var layananName = String(e.urusan || 'Lainnya').trim() || 'Lainnya';
+                    var katName = String(e.kategoriUtama || 'Lainnya').trim() || 'Lainnya';
+                    if (!serviceRowsMap[layananName]) {
+                        serviceRowsMap[layananName] = {
+                            kategori: katName,
+                            layanan: layananName,
+                            counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                            total: 0
+                        };
+                        serviceOrder.push(layananName);
+                    }
+                    serviceRowsMap[layananName].counts[idx]++;
+                    serviceRowsMap[layananName].total++;
+                    colTotals[idx]++;
+
+                    // Hitung rekap per wilayah
+                    var skName = String(e.satuanKerja || 'Lainnya').trim() || 'Lainnya';
+                    if (!wilayahMap[skName]) {
+                        wilayahMap[skName] = {
+                            satuanKerja: skName, total: 0, skpp: 0, perubahan: 0,
+                            kekurangan: 0, administrasi: 0, selesai: 0, persenSelesai: 0
+                        };
+                        wilayahOrder.push(skName);
+                    }
+                    var wObj = wilayahMap[skName];
+                    wObj.total++;
+                    if (katName === 'Penghentian Gaji & SKPP') wObj.skpp++;
+                    else if (katName === 'Perubahan Data Gaji') wObj.perubahan++;
+                    else if (katName === 'Kekurangan & Gaji Susulan') wObj.kekurangan++;
+                    else if (katName === 'Administrasi Gaji') wObj.administrasi++;
+                    if (String(e.status || '').trim().toLowerCase() === 'selesai') wObj.selesai++;
+                });
             }
 
+            totals.persenSelesai = totals.total > 0 ? Math.round((totals.selesai / totals.total) * 100) : 0;
+
+            var serviceMatrix = serviceOrder.map(function (nama) { return serviceRowsMap[nama]; });
+            var wilayahSummary = wilayahOrder.map(function (w) {
+                var obj = wilayahMap[w];
+                obj.persenSelesai = obj.total > 0 ? Math.round((obj.selesai / obj.total) * 100) : 0;
+                return obj;
+            });
+
+            return {
+                tahun: targetYear,
+                months: months,
+                totals: totals,
+                serviceMatrix: serviceMatrix,
+                serviceColTotals: colTotals,
+                wilayahSummary: wilayahSummary,
+                allEntries: allEntries
+            };
+        }
+
+        function renderMonthlyRecap() {
+            var container = document.getElementById('rekapContent');
             var fTahun = document.getElementById('rekapFilterTahun') ? document.getElementById('rekapFilterTahun').value : '';
             var fBulan = document.getElementById('rekapFilterBulan') ? document.getElementById('rekapFilterBulan').value : '';
+            var annualYear = getSelectedAnnualYear();
+            var annual = buildAnnualRecap(annualYear);
 
             var filteredMonths = monthlyRecapData.filter(function (m) {
                 if (fBulan && m.bulan !== fBulan) return false;
@@ -6501,48 +6822,76 @@
                 return true;
             });
 
-            if (filteredMonths.length === 0) {
-                container.innerHTML = '<div class="glass-card"><div class="empty-state"><span class="material-icons-round">filter_alt_off</span><h3>Tidak Ada Data</h3><p>Tidak ada rekap pada tahun/bulan yang dipilih.</p></div></div>';
-                return;
-            }
-
             var html = '';
 
-            // 1. Ringkasan Matriks Tahunan / Periode
-            var sumTotal = 0, sumSkpp = 0, sumPerub = 0, sumKek = 0, sumAdm = 0, sumSelesai = 0;
+            // 1. KARTU REKAPITULASI TAHUNAN (JANUARI s/d DESEMBER)
             html += '<div class="glass-card" style="margin-bottom:20px;">';
-            html += '<h3 style="font-size:15px;font-weight:700;color:var(--accent-blue);margin-bottom:14px;">📊 Ringkasan Matriks Bulanan ' + (fTahun ? '(' + escapeHtml(fTahun) + ')' : '(Semua Periode)') + '</h3>';
-            html += '<div class="table-container"><table class="data-table" style="min-width:740px;font-size:12px;">';
-            html += '<thead><tr><th>Bulan</th><th style="text-align:center;">Total</th><th style="text-align:center;">Penghentian &amp; SKPP</th><th style="text-align:center;">Perubahan Data</th><th style="text-align:center;">Kekurangan &amp; Susulan</th><th style="text-align:center;">Administrasi</th><th style="text-align:center;">Selesai</th></tr></thead><tbody>';
-            filteredMonths.forEach(function (m) {
-                sumTotal += m.total || 0;
-                sumSkpp += m.skpp || 0;
-                sumPerub += m.perubahan || 0;
-                sumKek += m.kekurangan || 0;
-                sumAdm += m.administrasi || 0;
-                sumSelesai += m.selesai || 0;
-                html += '<tr>' +
-                    '<td style="font-weight:600;color:var(--text-primary);">' + escapeHtml(m.label) + '</td>' +
-                    '<td style="text-align:center;font-weight:700;color:var(--accent-blue);">' + (m.total || 0) + '</td>' +
-                    '<td style="text-align:center;">' + (m.skpp || 0) + '</td>' +
-                    '<td style="text-align:center;">' + (m.perubahan || 0) + '</td>' +
-                    '<td style="text-align:center;">' + (m.kekurangan || 0) + '</td>' +
-                    '<td style="text-align:center;">' + (m.administrasi || 0) + '</td>' +
-                    '<td style="text-align:center;font-weight:600;color:var(--accent-green);">' + (m.selesai || 0) + '</td>' +
+            html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">';
+            html += '<div>';
+            html += '<h3 style="font-size:16px;font-weight:700;color:var(--accent-blue);margin:0 0 4px 0;">📊 Rekapitulasi Tahunan ' + escapeHtml(annual.tahun) + ' (Januari s/d Desember)</h3>';
+            html += '<p style="font-size:12.5px;color:var(--text-muted);margin:0;">Total <strong>' + annual.totals.total + '</strong> layanan · Selesai: <strong style="color:var(--accent-green);">' + annual.totals.selesai + ' (' + annual.totals.persenSelesai + '%)</strong> · ' + annual.totals.bulanAktif + ' dari 12 bulan terisi</p>';
+            html += '</div>';
+            html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
+            html += '<button class="btn btn-success btn-sm" onclick="exportAnnualExcel(\'' + escapeHtml(annual.tahun) + '\')">';
+            html += '<span class="material-icons-round">download</span> Export Excel Tahunan (.xlsx)</button>';
+            html += '<button class="btn btn-primary btn-sm" onclick="printAnnualRecap(\'' + escapeHtml(annual.tahun) + '\')">';
+            html += '<span class="material-icons-round">print</span> Cetak PDF Tahunan</button>';
+            html += '</div></div>';
+
+            html += '<div class="table-container"><table class="data-table" style="min-width:820px;font-size:12px;">';
+            html += '<thead><tr>' +
+                '<th style="width:40px;text-align:center;">No</th>' +
+                '<th>Bulan</th>' +
+                '<th style="text-align:center;">Total</th>' +
+                '<th style="text-align:center;">Penghentian &amp; SKPP</th>' +
+                '<th style="text-align:center;">Perubahan Data</th>' +
+                '<th style="text-align:center;">Kekurangan &amp; Susulan</th>' +
+                '<th style="text-align:center;">Administrasi</th>' +
+                '<th style="text-align:center;">Selesai</th>' +
+                '<th style="text-align:center;">Belum Selesai</th>' +
+                '<th style="text-align:center;">% Selesai</th>' +
+                '</tr></thead><tbody>';
+
+            annual.months.forEach(function (m, idx) {
+                var isSelectedMonth = (fBulan && fBulan === m.bulan);
+                var isEmpty = (m.total === 0);
+                var rowStyle = isSelectedMonth
+                    ? 'background:rgba(26,35,126,0.08);'
+                    : (isEmpty ? 'color:var(--text-muted);opacity:0.72;' : '');
+                html += '<tr style="' + rowStyle + '">' +
+                    '<td style="text-align:center;color:var(--text-muted);">' + (idx + 1) + '</td>' +
+                    '<td style="font-weight:600;' + (isEmpty ? 'color:var(--text-muted);' : 'color:var(--text-primary);') + '">' + escapeHtml(m.namaBulan) + ' ' + escapeHtml(annual.tahun) + '</td>' +
+                    '<td style="text-align:center;font-weight:700;' + (isEmpty ? '' : 'color:var(--accent-blue);') + '">' + m.total + '</td>' +
+                    '<td style="text-align:center;">' + m.skpp + '</td>' +
+                    '<td style="text-align:center;">' + m.perubahan + '</td>' +
+                    '<td style="text-align:center;">' + m.kekurangan + '</td>' +
+                    '<td style="text-align:center;">' + m.administrasi + '</td>' +
+                    '<td style="text-align:center;font-weight:600;' + (isEmpty ? '' : 'color:var(--accent-green);') + '">' + m.selesai + '</td>' +
+                    '<td style="text-align:center;' + (m.belumSelesai > 0 ? 'color:#d97706;font-weight:600;' : '') + '">' + m.belumSelesai + '</td>' +
+                    '<td style="text-align:center;font-weight:600;">' + (m.total > 0 ? (m.persenSelesai + '%') : '-') + '</td>' +
                     '</tr>';
             });
-            html += '<tr style="background:rgba(26,35,126,0.06);font-weight:700;">' +
-                '<td style="color:var(--accent-blue);">TOTAL</td>' +
-                '<td style="text-align:center;color:var(--accent-blue);">' + sumTotal + '</td>' +
-                '<td style="text-align:center;">' + sumSkpp + '</td>' +
-                '<td style="text-align:center;">' + sumPerub + '</td>' +
-                '<td style="text-align:center;">' + sumKek + '</td>' +
-                '<td style="text-align:center;">' + sumAdm + '</td>' +
-                '<td style="text-align:center;color:var(--accent-green);">' + sumSelesai + '</td>' +
+
+            html += '<tr style="background:rgba(26,35,126,0.08);font-weight:700;">' +
+                '<td colspan="2" style="color:var(--accent-blue);">TOTAL TAHUN ' + escapeHtml(annual.tahun) + '</td>' +
+                '<td style="text-align:center;color:var(--accent-blue);">' + annual.totals.total + '</td>' +
+                '<td style="text-align:center;">' + annual.totals.skpp + '</td>' +
+                '<td style="text-align:center;">' + annual.totals.perubahan + '</td>' +
+                '<td style="text-align:center;">' + annual.totals.kekurangan + '</td>' +
+                '<td style="text-align:center;">' + annual.totals.administrasi + '</td>' +
+                '<td style="text-align:center;color:var(--accent-green);">' + annual.totals.selesai + '</td>' +
+                '<td style="text-align:center;color:' + (annual.totals.belumSelesai > 0 ? '#d97706' : 'var(--text-muted)') + ';">' + annual.totals.belumSelesai + '</td>' +
+                '<td style="text-align:center;color:var(--accent-blue);">' + (annual.totals.total > 0 ? (annual.totals.persenSelesai + '%') : '-') + '</td>' +
                 '</tr>';
             html += '</tbody></table></div></div>';
 
             // 2. Kartu Per Bulan (Expand/Collapse + Cetak PDF + Export Excel .xlsx)
+            if (filteredMonths.length === 0) {
+                html += '<div class="glass-card"><div class="empty-state"><span class="material-icons-round">event_busy</span><h3>Belum Ada Rincian Bulanan</h3><p>Belum ada berkas layanan yang tercatat pada periode yang dipilih.</p></div></div>';
+                container.innerHTML = html;
+                return;
+            }
+
             var expandDefault = (filteredMonths.length === 1);
             filteredMonths.forEach(function (month) {
                 html += '<div class="glass-card" style="margin-bottom:18px;">';
@@ -6604,6 +6953,410 @@
             container.innerHTML = html;
         }
 
+        function appendExcelBeritaAcaraSignature(aoa, merges, totalCols, tglBaUpper) {
+            var s = OFFICIAL_SIGNATORIES;
+            var lastCol = totalCols - 1;
+            var leftEnd = Math.max(2, Math.floor(totalCols * 0.35));
+            var rightStart = Math.min(lastCol - 2, Math.ceil(totalCols * 0.65));
+
+            var makeRow = function (leftText, rightText) {
+                var row = new Array(totalCols).fill('');
+                if (leftText) row[0] = leftText;
+                if (rightText) row[rightStart] = rightText;
+                return row;
+            };
+            var makeCenterRow = function (text) {
+                var row = new Array(totalCols).fill('');
+                row[0] = text || '';
+                return row;
+            };
+
+            aoa.push(['']);
+            aoa.push(['']);
+
+            // MEDAN, TANGGAL
+            var rDate = aoa.length;
+            aoa.push(makeCenterRow('MEDAN, ' + tglBaUpper));
+            merges.push({ s: { r: rDate, c: 0 }, e: { r: rDate, c: lastCol } });
+
+            // PENGELOLA GAJI | KASUBBAG KEUANGAN
+            var rRoleTop = aoa.length;
+            aoa.push(makeRow(s.pengelolaGaji.jabatan, s.kasubbagKeuangan.jabatan));
+            merges.push({ s: { r: rRoleTop, c: 0 }, e: { r: rRoleTop, c: leftEnd } });
+            merges.push({ s: { r: rRoleTop, c: rightStart }, e: { r: rRoleTop, c: lastCol } });
+
+            // Ruang tanda tangan (4 baris)
+            aoa.push(['']); aoa.push(['']); aoa.push(['']); aoa.push(['']);
+
+            // Nama, Pangkat, NIP Pengelola Gaji & Kasubbag Keuangan
+            var rNameTop = aoa.length;
+            aoa.push(makeRow(s.pengelolaGaji.nama, s.kasubbagKeuangan.nama));
+            merges.push({ s: { r: rNameTop, c: 0 }, e: { r: rNameTop, c: leftEnd } });
+            merges.push({ s: { r: rNameTop, c: rightStart }, e: { r: rNameTop, c: lastCol } });
+
+            var rRankTop = aoa.length;
+            aoa.push(makeRow(s.pengelolaGaji.pangkat, s.kasubbagKeuangan.pangkat));
+            merges.push({ s: { r: rRankTop, c: 0 }, e: { r: rRankTop, c: leftEnd } });
+            merges.push({ s: { r: rRankTop, c: rightStart }, e: { r: rRankTop, c: lastCol } });
+
+            var rNipTop = aoa.length;
+            aoa.push(makeRow(s.pengelolaGaji.nip, s.kasubbagKeuangan.nip));
+            merges.push({ s: { r: rNipTop, c: 0 }, e: { r: rNipTop, c: leftEnd } });
+            merges.push({ s: { r: rNipTop, c: rightStart }, e: { r: rNipTop, c: lastCol } });
+
+            aoa.push(['']);
+
+            // MENGETAHUI / SEKRETARIS
+            var rMengetahui = aoa.length;
+            aoa.push(makeCenterRow(s.sekretaris.labelAtas));
+            merges.push({ s: { r: rMengetahui, c: 0 }, e: { r: rMengetahui, c: lastCol } });
+
+            var rSekretaris = aoa.length;
+            aoa.push(makeCenterRow(s.sekretaris.jabatan));
+            merges.push({ s: { r: rSekretaris, c: 0 }, e: { r: rSekretaris, c: lastCol } });
+
+            // Ruang tanda tangan (4 baris)
+            aoa.push(['']); aoa.push(['']); aoa.push(['']); aoa.push(['']);
+
+            var rNameBot = aoa.length;
+            aoa.push(makeCenterRow(s.sekretaris.nama));
+            merges.push({ s: { r: rNameBot, c: 0 }, e: { r: rNameBot, c: lastCol } });
+
+            var rRankBot = aoa.length;
+            aoa.push(makeCenterRow(s.sekretaris.pangkat));
+            merges.push({ s: { r: rRankBot, c: 0 }, e: { r: rRankBot, c: lastCol } });
+
+            var rNipBot = aoa.length;
+            aoa.push(makeCenterRow(s.sekretaris.nip));
+            merges.push({ s: { r: rNipBot, c: 0 }, e: { r: rNipBot, c: lastCol } });
+        }
+
+        function exportAnnualExcel(tahun) {
+            if (typeof XLSX === 'undefined') { showToast('Pustaka Excel (SheetJS) belum termuat.', 'error'); return; }
+            var annual = buildAnnualRecap(tahun);
+            var tglBaUpper = getBeritaAcaraDateLabel(annual.tahun);
+
+            // =====================================================
+            // SHEET 1: Rekap_Bulanan_Jan_Des (Ringkas 12 Bulan)
+            // =====================================================
+            var s1Aoa = [
+                ['REKAPITULASI LAYANAN PENGGAJIAN TAHUNAN — SIDILAGA'],
+                ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA'],
+                ['PERIODE: JANUARI S/D DESEMBER ' + annual.tahun + ' (PER ' + tglBaUpper + ')'],
+                [''],
+                ['NO', 'BULAN', 'TOTAL BERKAS', 'PENGHENTIAN & SKPP', 'PERUBAHAN DATA GAJI', 'KEKURANGAN & SUSULAN', 'ADMINISTRASI GAJI', 'SELESAI', 'BELUM SELESAI', 'CAPAIAN (%)']
+            ];
+            var s1Merges = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } }
+            ];
+            annual.months.forEach(function (m, idx) {
+                s1Aoa.push([
+                    idx + 1,
+                    m.namaBulan + ' ' + annual.tahun,
+                    m.total,
+                    m.skpp,
+                    m.perubahan,
+                    m.kekurangan,
+                    m.administrasi,
+                    m.selesai,
+                    m.belumSelesai,
+                    m.total > 0 ? (m.persenSelesai + '%') : '0%'
+                ]);
+            });
+            s1Aoa.push([
+                '',
+                'TOTAL TAHUN ' + annual.tahun,
+                annual.totals.total,
+                annual.totals.skpp,
+                annual.totals.perubahan,
+                annual.totals.kekurangan,
+                annual.totals.administrasi,
+                annual.totals.selesai,
+                annual.totals.belumSelesai,
+                annual.totals.total > 0 ? (annual.totals.persenSelesai + '%') : '0%'
+            ]);
+            appendExcelBeritaAcaraSignature(s1Aoa, s1Merges, 10, tglBaUpper);
+
+            var ws1 = XLSX.utils.aoa_to_sheet(s1Aoa);
+            ws1['!merges'] = s1Merges;
+            ws1['!cols'] = [
+                { wch: 5 }, { wch: 20 }, { wch: 15 }, { wch: 20 }, { wch: 20 },
+                { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 14 }
+            ];
+
+            // =====================================================
+            // SHEET 2: Matriks_Jenis_Layanan (Layanan x Jan-Des)
+            // =====================================================
+            var s2Aoa = [
+                ['MATRIKS JUMLAH LAYANAN PENGGAJIAN PER JENIS LAYANAN — TAHUN ' + annual.tahun],
+                ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA (JANUARI S/D DESEMBER ' + annual.tahun + ')'],
+                [''],
+                ['NO', 'KATEGORI UTAMA', 'JENIS LAYANAN'].concat(NAMA_BULAN_SHORT).concat(['TOTAL'])
+            ];
+            var s2Merges = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 15 } }
+            ];
+            annual.serviceMatrix.forEach(function (row, idx) {
+                s2Aoa.push([idx + 1, row.kategori, row.layanan].concat(row.counts).concat([row.total]));
+            });
+            s2Aoa.push(['', '', 'TOTAL KESELURUHAN'].concat(annual.serviceColTotals).concat([annual.totals.total]));
+
+            var ws2 = XLSX.utils.aoa_to_sheet(s2Aoa);
+            ws2['!merges'] = s2Merges;
+            ws2['!cols'] = [
+                { wch: 5 }, { wch: 25 }, { wch: 36 },
+                { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 },
+                { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 7 },
+                { wch: 10 }
+            ];
+
+            // =====================================================
+            // SHEET 3: Rekap_Per_Wilayah (Cabang Dinas I-XIV)
+            // =====================================================
+            var s3Aoa = [
+                ['REKAPITULASI LAYANAN PENGGAJIAN PER WILAYAH — TAHUN ' + annual.tahun],
+                ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA (JANUARI S/D DESEMBER ' + annual.tahun + ')'],
+                [''],
+                ['NO', 'SATUAN KERJA / CABANG DINAS', 'TOTAL', 'PENGHENTIAN & SKPP', 'PERUBAHAN DATA GAJI', 'KEKURANGAN & SUSULAN', 'ADMINISTRASI GAJI', 'SELESAI', 'CAPAIAN (%)']
+            ];
+            var s3Merges = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+            ];
+            annual.wilayahSummary.forEach(function (w, idx) {
+                s3Aoa.push([
+                    idx + 1, w.satuanKerja, w.total, w.skpp, w.perubahan,
+                    w.kekurangan, w.administrasi, w.selesai, w.total > 0 ? (w.persenSelesai + '%') : '0%'
+                ]);
+            });
+            s3Aoa.push([
+                '', 'TOTAL KESELURUHAN', annual.totals.total, annual.totals.skpp, annual.totals.perubahan,
+                annual.totals.kekurangan, annual.totals.administrasi, annual.totals.selesai,
+                annual.totals.total > 0 ? (annual.totals.persenSelesai + '%') : '0%'
+            ]);
+
+            var ws3 = XLSX.utils.aoa_to_sheet(s3Aoa);
+            ws3['!merges'] = s3Merges;
+            ws3['!cols'] = [
+                { wch: 5 }, { wch: 44 }, { wch: 10 }, { wch: 20 }, { wch: 20 },
+                { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 14 }
+            ];
+
+            // =====================================================
+            // SHEET 4: BA_Rekonsiliasi_Data (Format Berita Acara)
+            // =====================================================
+            var s4Cols = 14;
+            var s4Aoa = [
+                ['LAPORAN PEMUTAKHIRAN DATA KEPEGAWAIAN'],
+                ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA'],
+                ['PER ' + tglBaUpper],
+                [''],
+                ['NO', 'ID REGISTRASI', 'TANGGAL', 'NIP', 'NAMA PEGAWAI', 'KAB / KOTA', 'SATUAN KERJA', 'UNIT KERJA', 'KATEGORI LAYANAN', 'JENIS LAYANAN', 'TGL SKPP', 'NO SKPP', 'STATUS', 'OPERATOR']
+            ];
+            var s4Merges = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: s4Cols - 1 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: s4Cols - 1 } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: s4Cols - 1 } }
+            ];
+            var dataStartRow = 5;
+            if (annual.allEntries.length === 0) {
+                s4Aoa.push(['-', 'Belum ada data layanan pada tahun ' + annual.tahun, '', '', '', '', '', '', '', '', '', '', '', '']);
+                s4Merges.push({ s: { r: dataStartRow, c: 1 }, e: { r: dataStartRow, c: s4Cols - 1 } });
+            } else {
+                annual.allEntries.forEach(function (e, idx) {
+                    s4Aoa.push([
+                        idx + 1,
+                        String(e.id || ''),
+                        String(e.timestamp || ''),
+                        String(e.nip || ''),
+                        String(e.namaPemohon || ''),
+                        String(e.kabKota || ''),
+                        String(e.satuanKerja || ''),
+                        String(e.unitKerja || ''),
+                        String(e.kategoriUtama || ''),
+                        String(e.urusan || ''),
+                        String(e.tglSkpp || ''),
+                        String(e.noSkpp || ''),
+                        String(e.status || ''),
+                        String(e.operator || '')
+                    ]);
+                });
+            }
+            var dataEndRow = s4Aoa.length;
+            appendExcelBeritaAcaraSignature(s4Aoa, s4Merges, s4Cols, tglBaUpper);
+
+            var ws4 = XLSX.utils.aoa_to_sheet(s4Aoa);
+            ws4['!merges'] = s4Merges;
+            for (var r = dataStartRow; r < dataEndRow; r++) {
+                var nipRef = XLSX.utils.encode_cell({ r: r, c: 3 });
+                if (ws4[nipRef]) { ws4[nipRef].t = 's'; ws4[nipRef].z = '@'; }
+            }
+            ws4['!cols'] = [
+                { wch: 5 }, { wch: 20 }, { wch: 13 }, { wch: 22 }, { wch: 28 },
+                { wch: 20 }, { wch: 26 }, { wch: 30 }, { wch: 24 }, { wch: 28 },
+                { wch: 13 }, { wch: 22 }, { wch: 18 }, { wch: 20 }
+            ];
+
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws1, 'Rekap_Bulanan_Jan_Des');
+            XLSX.utils.book_append_sheet(wb, ws2, 'Matriks_Jenis_Layanan');
+            XLSX.utils.book_append_sheet(wb, ws3, 'Rekap_Per_Wilayah');
+            XLSX.utils.book_append_sheet(wb, ws4, 'BA_Rekonsiliasi_Data');
+            XLSX.writeFile(wb, 'SIDILAGA_Rekap_Tahunan_' + annual.tahun + '.xlsx');
+            showToast('Excel Rekap Tahunan ' + annual.tahun + ' (4 sheet) berhasil diunduh.', 'success');
+        }
+
+        function printAnnualRecap(tahun) {
+            var annual = buildAnnualRecap(tahun);
+            var tglBaUpper = getBeritaAcaraDateLabel(annual.tahun);
+            var tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>SIDILAGA_Rekap_Tahunan_' + escapeHtml(annual.tahun) + '</title>';
+            html += '<style>';
+            html += '@page { size: A4 landscape; margin: 12mm 14mm 12mm 14mm; }';
+            html += '* { box-sizing: border-box; }';
+            html += 'body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 0; background: #fff; }';
+            html += '.kop { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; font-family: "Times New Roman", Times, serif; }';
+            html += '.kop h1 { font-size: 14px; margin: 0; letter-spacing: 0.4px; }';
+            html += '.kop h2 { font-size: 16px; margin: 2px 0; }';
+            html += '.kop p { font-size: 10.5px; margin: 1px 0 0; }';
+            html += '.doc-title { text-align: center; margin-bottom: 10px; font-family: "Times New Roman", Times, serif; }';
+            html += '.doc-title h3 { font-size: 13.5px; margin: 0 0 2px; text-decoration: underline; }';
+            html += '.doc-title p { font-size: 11.5px; margin: 0; }';
+            html += '.summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; justify-content: center; }';
+            html += '.summary div { padding: 5px 11px; border: 1px solid #888; border-radius: 4px; font-size: 10.5px; background: #f8fafc; }';
+            html += 'table { width: 100%; border-collapse: collapse; font-size: 10px; }';
+            html += 'th, td { border: 1px solid #444; padding: 4.5px 6px; text-align: center; }';
+            html += 'th { background: #1a237e; color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += 'td.left, th.left { text-align: left; }';
+            html += 'tr:nth-child(even) td { background: #f8fafc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += 'tr.total-row td { background: #e8eaf6 !important; font-weight: 700; color: #1a237e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += '.muted { color: #888; }';
+            html += '.page-break { page-break-before: always; }';
+            html += '.sub-header { border-bottom: 2px solid #1a237e; padding-bottom: 5px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; }';
+            html += '.sub-header h4 { margin: 0; font-size: 12.5px; color: #1a237e; }';
+            html += '.sub-header span { font-size: 10px; color: #555; }';
+            html += 'table.matrix-table { font-size: 9px; }';
+            html += 'table.matrix-table th, table.matrix-table td { padding: 3.5px 4px; }';
+            html += '.foot-note { margin-top: 10px; font-size: 9.5px; color: #555; display: flex; justify-content: space-between; }';
+            html += getOfficialSignatureCss();
+            html += '.ba-sign-wrap { margin-top: 14px; font-size: 10.5px; } .ba-space { height: 40px; } .ba-bottom { margin-top: 10px; }';
+            html += '</style></head><body>';
+
+            // ===== HALAMAN 1: MATRIKS BULANAN (JANUARI S/D DESEMBER) =====
+            html += '<div class="kop">';
+            html += '<img src="https://drive.google.com/thumbnail?id=1fF-AeBc8nxu4eb9IZOq84eTT9PbeYWNP&sz=w400" alt="Logo Pemprov Sumut" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;" />';
+            html += '<div style="flex:1;">';
+            html += '<h1>PEMERINTAH PROVINSI SUMATERA UTARA</h1>';
+            html += '<h2>DINAS PENDIDIKAN</h2>';
+            html += '<p>Subbagian Keuangan — Bagian Penggajian (SIDILAGA)</p>';
+            html += '<p>Jl. Teuku Cik Ditiro No. 1-D, Medan, Sumatera Utara</p>';
+            html += '</div>';
+            html += '<img src="https://drive.google.com/thumbnail?id=160EuvOi9Oqr2n7cRck3KuumPRSqtN95m&sz=w400" alt="Logo Disdikprovsu" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;" />';
+            html += '</div>';
+
+            html += '<div class="doc-title">';
+            html += '<h3>LAPORAN REKAPITULASI LAYANAN PENGGAJIAN TAHUNAN (SIDILAGA)</h3>';
+            html += '<p>Periode: <strong>Januari s/d Desember ' + escapeHtml(annual.tahun) + '</strong> &nbsp;|&nbsp; Per ' + escapeHtml(tglBaUpper) + '</p>';
+            html += '</div>';
+
+            html += '<div class="summary">';
+            html += '<div><strong>Total Tahunan:</strong> ' + annual.totals.total + '</div>';
+            html += '<div><strong>Penghentian &amp; SKPP:</strong> ' + annual.totals.skpp + '</div>';
+            html += '<div><strong>Perubahan Data Gaji:</strong> ' + annual.totals.perubahan + '</div>';
+            html += '<div><strong>Kekurangan &amp; Susulan:</strong> ' + annual.totals.kekurangan + '</div>';
+            html += '<div><strong>Administrasi Gaji:</strong> ' + annual.totals.administrasi + '</div>';
+            html += '<div><strong>Selesai:</strong> ' + annual.totals.selesai + ' (' + annual.totals.persenSelesai + '%)</div>';
+            html += '</div>';
+
+            html += '<table><thead><tr>' +
+                '<th style="width:32px;">No</th>' +
+                '<th class="left" style="width:140px;">Bulan</th>' +
+                '<th>Total Berkas</th>' +
+                '<th>Penghentian &amp; SKPP</th>' +
+                '<th>Perubahan Data Gaji</th>' +
+                '<th>Kekurangan &amp; Susulan</th>' +
+                '<th>Administrasi Gaji</th>' +
+                '<th>Selesai</th>' +
+                '<th>Belum Selesai</th>' +
+                '<th>Capaian (%)</th>' +
+                '</tr></thead><tbody>';
+
+            annual.months.forEach(function (m, idx) {
+                var cls = m.total === 0 ? ' class="muted"' : '';
+                html += '<tr' + cls + '>' +
+                    '<td>' + (idx + 1) + '</td>' +
+                    '<td class="left"><strong>' + escapeHtml(m.namaBulan) + ' ' + escapeHtml(annual.tahun) + '</strong></td>' +
+                    '<td><strong>' + m.total + '</strong></td>' +
+                    '<td>' + m.skpp + '</td>' +
+                    '<td>' + m.perubahan + '</td>' +
+                    '<td>' + m.kekurangan + '</td>' +
+                    '<td>' + m.administrasi + '</td>' +
+                    '<td>' + m.selesai + '</td>' +
+                    '<td>' + m.belumSelesai + '</td>' +
+                    '<td>' + (m.total > 0 ? (m.persenSelesai + '%') : '-') + '</td>' +
+                    '</tr>';
+            });
+
+            html += '<tr class="total-row">' +
+                '<td colspan="2" class="left">TOTAL TAHUN ' + escapeHtml(annual.tahun) + '</td>' +
+                '<td>' + annual.totals.total + '</td>' +
+                '<td>' + annual.totals.skpp + '</td>' +
+                '<td>' + annual.totals.perubahan + '</td>' +
+                '<td>' + annual.totals.kekurangan + '</td>' +
+                '<td>' + annual.totals.administrasi + '</td>' +
+                '<td>' + annual.totals.selesai + '</td>' +
+                '<td>' + annual.totals.belumSelesai + '</td>' +
+                '<td>' + (annual.totals.total > 0 ? (annual.totals.persenSelesai + '%') : '-') + '</td>' +
+                '</tr>';
+            html += '</tbody></table>';
+
+            html += buildOfficialSignatureHtml(tglBaUpper);
+
+            // ===== HALAMAN 2: MATRIKS SILANG JENIS LAYANAN x JAN-DES =====
+            html += '<div class="page-break"></div>';
+            html += '<div class="sub-header">';
+            html += '<h4>LAMPIRAN — MATRIKS JUMLAH LAYANAN PENGGAJIAN PER JENIS LAYANAN (TAHUN ' + escapeHtml(annual.tahun) + ')</h4>';
+            html += '<span>Dinas Pendidikan Provinsi Sumatera Utara · Periode Januari s/d Desember ' + escapeHtml(annual.tahun) + '</span>';
+            html += '</div>';
+
+            html += '<table class="matrix-table"><thead><tr>' +
+                '<th style="width:26px;">No</th>' +
+                '<th class="left" style="width:130px;">Kategori Utama</th>' +
+                '<th class="left">Jenis Layanan</th>' +
+                NAMA_BULAN_SHORT.map(function (b) { return '<th style="width:32px;">' + b + '</th>'; }).join('') +
+                '<th style="width:44px;">Total</th>' +
+                '</tr></thead><tbody>';
+
+            annual.serviceMatrix.forEach(function (row, idx) {
+                html += '<tr>' +
+                    '<td>' + (idx + 1) + '</td>' +
+                    '<td class="left">' + escapeHtml(row.kategori) + '</td>' +
+                    '<td class="left"><strong>' + escapeHtml(row.layanan) + '</strong></td>' +
+                    row.counts.map(function (c) { return '<td' + (c === 0 ? ' class="muted"' : '') + '>' + c + '</td>'; }).join('') +
+                    '<td><strong>' + row.total + '</strong></td>' +
+                    '</tr>';
+            });
+
+            html += '<tr class="total-row">' +
+                '<td colspan="3" class="left">TOTAL LAYANAN PER BULAN</td>' +
+                annual.serviceColTotals.map(function (c) { return '<td>' + c + '</td>'; }).join('') +
+                '<td>' + annual.totals.total + '</td>' +
+                '</tr>';
+            html += '</tbody></table>';
+
+            html += '<div class="foot-note">' +
+                '<span>Sumber Data: SIDILAGA — Subbagian Keuangan Dinas Pendidikan Provinsi Sumatera Utara</span>' +
+                '<span>Dicetak pada: ' + escapeHtml(tglCetak) + '</span>' +
+                '</div>';
+
+            html += '</body></html>';
+            printHtmlDocument(html, 'SIDILAGA_Rekap_Tahunan_' + annual.tahun);
+        }
+
         function exportMonthExcel(bulan) {
             var month = monthlyRecapData.find(function (m) { return m.bulan === bulan; });
             if (!month) { showToast('Data bulan tidak ditemukan.', 'error'); return; }
@@ -6658,44 +7411,36 @@
             var month = monthlyRecapData.find(function (m) { return m.bulan === bulan; });
             if (!month) { showToast('Data bulan tidak ditemukan.', 'error'); return; }
 
-            var tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-            var namaPetugas = (SESSION && SESSION.nama) ? SESSION.nama : 'Petugas Penggajian';
+            var tglBaUpper = formatTanggalIndonesiaUpper(new Date());
 
-            var printWin = window.open('', '_blank', 'width=960,height=740');
-            if (!printWin) {
-                showToast('Popup cetak diblokir oleh browser. Mohon izinkan pop-up untuk situs ini lalu coba lagi.', 'warning', 'Popup Diblokir');
-                return;
-            }
-            var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap ' + escapeHtml(month.label) + '</title>';
+            var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>SIDILAGA_Rekap_' + escapeHtml(month.bulan) + '</title>';
             html += '<style>';
-            html += 'body { font-family: "Times New Roman", Times, serif; padding: 28px 36px; color: #111; }';
-            html += '.kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 18px; }';
-            html += '.kop h1 { font-size: 15px; margin: 0; letter-spacing: 0.5px; }';
-            html += '.kop h2 { font-size: 17px; margin: 2px 0; }';
-            html += '.kop p { font-size: 11px; margin: 2px 0 0; }';
-            html += '.doc-title { text-align: center; margin-bottom: 16px; }';
-            html += '.doc-title h3 { font-size: 14px; margin: 0 0 4px; text-decoration: underline; }';
-            html += '.doc-title p { font-size: 12px; margin: 0; }';
-            html += '.summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; justify-content: center; font-family: Arial, sans-serif; }';
-            html += '.summary div { padding: 6px 12px; border: 1px solid #888; border-radius: 4px; font-size: 11px; }';
-            html += 'table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10.5px; }';
-            html += 'th, td { border: 1px solid #444; padding: 5px 7px; text-align: left; }';
-            html += 'th { background: #1a237e; color: #fff; font-weight: 600; }';
-            html += 'tr:nth-child(even) { background: #f8f9fa; }';
-            html += '.ttd-grid { display: flex; justify-content: space-between; margin-top: 36px; page-break-inside: avoid; font-size: 12px; }';
-            html += '.ttd-box { width: 42%; text-align: center; }';
-            html += '.ttd-space { height: 68px; }';
-            html += '@media print { body { padding: 12px 18px; } }';
+            html += '@page { size: A4 landscape; margin: 12mm 14mm 12mm 14mm; }';
+            html += 'body { font-family: "Times New Roman", Times, serif; padding: 0; margin: 0; color: #111; background: #fff; }';
+            html += '.kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 14px; }';
+            html += '.kop h1 { font-size: 14px; margin: 0; letter-spacing: 0.5px; }';
+            html += '.kop h2 { font-size: 16px; margin: 2px 0; }';
+            html += '.kop p { font-size: 10.5px; margin: 2px 0 0; }';
+            html += '.doc-title { text-align: center; margin-bottom: 12px; }';
+            html += '.doc-title h3 { font-size: 13.5px; margin: 0 0 3px; text-decoration: underline; }';
+            html += '.doc-title p { font-size: 11.5px; margin: 0; }';
+            html += '.summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; justify-content: center; font-family: Arial, sans-serif; }';
+            html += '.summary div { padding: 5px 10px; border: 1px solid #888; border-radius: 4px; font-size: 10.5px; }';
+            html += 'table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 9.5px; }';
+            html += 'th, td { border: 1px solid #444; padding: 4.5px 6px; text-align: left; }';
+            html += 'th { background: #1a237e; color: #fff; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += 'tr:nth-child(even) td { background: #f8f9fa; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += getOfficialSignatureCss();
             html += '</style></head><body>';
             html += '<div class="kop" style="display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:center;">';
-            html += '<img src="https://drive.google.com/thumbnail?id=1fF-AeBc8nxu4eb9IZOq84eTT9PbeYWNP&sz=w400" alt="Logo Pemprov Sumut" onerror="this.style.display=\'none\'" style="width:64px;height:64px;object-fit:contain;flex-shrink:0;" />';
+            html += '<img src="https://drive.google.com/thumbnail?id=1fF-AeBc8nxu4eb9IZOq84eTT9PbeYWNP&sz=w400" alt="Logo Pemprov Sumut" onerror="this.style.display=\'none\'" style="width:56px;height:56px;object-fit:contain;flex-shrink:0;" />';
             html += '<div style="flex:1;">';
             html += '<h1>PEMERINTAH PROVINSI SUMATERA UTARA</h1>';
             html += '<h2>DINAS PENDIDIKAN</h2>';
-            html += '<p>Subbagian Keuangan dan Program — Bidang Penggajian</p>';
+            html += '<p>Subbagian Keuangan — Bagian Penggajian (SIDILAGA)</p>';
             html += '<p>Jl. Teuku Cik Ditiro No. 1-D, Medan, Sumatera Utara</p>';
             html += '</div>';
-            html += '<img src="https://drive.google.com/thumbnail?id=160EuvOi9Oqr2n7cRck3KuumPRSqtN95m&sz=w400" alt="Logo Disdikprovsu" onerror="this.style.display=\'none\'" style="width:64px;height:64px;object-fit:contain;flex-shrink:0;" />';
+            html += '<img src="https://drive.google.com/thumbnail?id=160EuvOi9Oqr2n7cRck3KuumPRSqtN95m&sz=w400" alt="Logo Disdikprovsu" onerror="this.style.display=\'none\'" style="width:56px;height:56px;object-fit:contain;flex-shrink:0;" />';
             html += '</div>';
             html += '<div class="doc-title">';
             html += '<h3>LAPORAN REKAPITULASI LAYANAN GAJI (SIDILAGA)</h3>';
@@ -6716,22 +7461,9 @@
                 html += '<td>' + escapeHtml(e.urusan) + '</td><td>' + escapeHtml(e.noSkpp || '-') + '</td><td>' + escapeHtml(e.status || '-') + '</td><td>' + escapeHtml(e.timestamp) + '</td></tr>';
             });
             html += '</tbody></table>';
-            html += '<div class="ttd-grid">';
-            html += '<div class="ttd-box">Mengetahui,<br><strong>Kepala Subbagian Keuangan</strong><div class="ttd-space"></div><strong>( ................................................ )</strong><br>NIP. ........................................</div>';
-            html += '<div class="ttd-box">Medan, ' + escapeHtml(tglCetak) + '<br><strong>Petugas Pengelola Gaji</strong><div class="ttd-space"></div><strong>' + escapeHtml(namaPetugas) + '</strong></div>';
-            html += '</div>';
+            html += buildOfficialSignatureHtml(tglBaUpper);
             html += '</body></html>';
-            printWin.document.write(html);
-            printWin.document.close();
-            printWin.focus();
-            var printed = false;
-            var triggerPrint = function () {
-                if (printed) return;
-                printed = true;
-                try { printWin.print(); } catch (e) { /* abaikan */ }
-            };
-            printWin.onload = function () { setTimeout(triggerPrint, 250); };
-            setTimeout(triggerPrint, 1800);
+            printHtmlDocument(html, 'SIDILAGA_Rekap_' + month.bulan);
         }
 
         // ============================================================
