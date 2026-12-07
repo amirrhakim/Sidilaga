@@ -1,0 +1,7 @@
+# Jangan unggah file data pegawai asli / dokumen lokal ke GitHub
+*.xlsx
+*.xls
+*.csv
+*.pdf
+.DS_Store
+Thumbs.db

@@ -2907,7 +2907,8 @@
             </div>
             <div class="login-title">
                 <h2>Lacak Progres Berkas Layanan</h2>
-                <p>Masukkan minimal 3 karakter Nama, NIP (18 digit), atau ID Registrasi untuk memantau tahapan proses berkas Anda</p>
+                <p>Masukkan minimal 3 karakter Nama, NIP (18 digit), atau ID Registrasi untuk memantau tahapan proses
+                    berkas Anda</p>
             </div>
             <div style="display:flex; gap:8px; margin-bottom:18px;">
                 <input type="text" class="form-control" id="publicSearchInput"
@@ -2963,8 +2964,9 @@
                     <div class="password-input-wrap">
                         <input type="password" class="form-control" id="loginPassword" placeholder="Masukkan password"
                             required autocomplete="current-password" />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('loginPassword', this)"
-                            title="Lihat/sembunyikan password" aria-label="Lihat atau sembunyikan password">
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('loginPassword', this)" title="Lihat/sembunyikan password"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3001,13 +3003,15 @@
             <div class="sidebar-header">
                 <div class="logo-container">
                     <img src="https://drive.google.com/thumbnail?id=1fF-AeBc8nxu4eb9IZOq84eTT9PbeYWNP&sz=w400"
-                        alt="Logo Pemprov" onerror="this.style.display='none'" style="width:36px;height:36px;object-fit:contain;" />
+                        alt="Logo Pemprov" onerror="this.style.display='none'"
+                        style="width:36px;height:36px;object-fit:contain;" />
                     <div class="logo-text">
                         <h1>SIDILAGA</h1>
                         <p>Dinas Pendidikan Prov. Sumut</p>
                     </div>
                     <img src="https://drive.google.com/thumbnail?id=160EuvOi9Oqr2n7cRck3KuumPRSqtN95m&sz=w400"
-                        alt="Logo Disdik" onerror="this.style.display='none'" style="width:36px;height:36px;object-fit:contain;" />
+                        alt="Logo Disdik" onerror="this.style.display='none'"
+                        style="width:36px;height:36px;object-fit:contain;" />
                 </div>
             </div>
 
@@ -3018,7 +3022,8 @@
                     <div class="user-name" id="userDisplayName">-</div>
                     <div class="user-role" id="userDisplayRole">-</div>
                 </div>
-                <button type="button" class="user-quick-btn" onclick="openChangeOwnPwModal()" title="Ubah Password Akun" aria-label="Ubah Password Akun">
+                <button type="button" class="user-quick-btn" onclick="openChangeOwnPwModal()" title="Ubah Password Akun"
+                    aria-label="Ubah Password Akun">
                     <span class="material-icons-round" style="font-size:17px;">key</span>
                 </button>
             </div>
@@ -3216,9 +3221,9 @@
                             </div>
                             <div class="form-group">
                                 <label for="nip">NIP (18 Digit)</label>
-                                <input type="text" class="form-control" id="nip" placeholder="18 digit Nomor Induk Pegawai"
-                                    inputmode="numeric" maxlength="18" pattern="\d{18}"
-                                    title="NIP harus terdiri dari 18 digit angka" required />
+                                <input type="text" class="form-control" id="nip"
+                                    placeholder="18 digit Nomor Induk Pegawai" inputmode="numeric" maxlength="18"
+                                    pattern="\d{18}" title="NIP harus terdiri dari 18 digit angka" required />
                             </div>
                             <div class="form-group">
                                 <label for="statusPegawai">Status Pegawai</label>
@@ -3251,9 +3256,14 @@
                             <div class="form-group full-width" id="inputChecklistGroup" style="display:none;">
                                 <div class="checklist-box">
                                     <div class="checklist-header">
-                                        <strong><span class="material-icons-round" style="font-size:17px;">fact_check</span> Checklist Kelengkapan Dokumen (SOP Verifikasi)</strong>
-                                        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllChecklist('inputChecklistList', true)" style="font-size:11px;padding:4px 10px;">
-                                            <span class="material-icons-round" style="font-size:14px;">done_all</span> Centang Semua
+                                        <strong><span class="material-icons-round"
+                                                style="font-size:17px;">fact_check</span> Checklist Kelengkapan Dokumen
+                                            (SOP Verifikasi)</strong>
+                                        <button type="button" class="btn btn-secondary btn-sm"
+                                            onclick="toggleAllChecklist('inputChecklistList', true)"
+                                            style="font-size:11px;padding:4px 10px;">
+                                            <span class="material-icons-round" style="font-size:14px;">done_all</span>
+                                            Centang Semua
                                         </button>
                                     </div>
                                     <div class="checklist-grid" id="inputChecklistList"></div>
@@ -3269,20 +3279,27 @@
                                     placeholder="Contoh: 800/1234/SKPP/2026" />
                             </div>
                             <!-- Indikator Kelebihan Bayar Gaji (STS / TGR) khusus layanan penghentian/SKPP -->
-                            <div class="form-group full-width skpp-conditional" id="inputStsGroup" style="display:none;">
+                            <div class="form-group full-width skpp-conditional" id="inputStsGroup"
+                                style="display:none;">
                                 <div class="sts-panel">
                                     <div class="sts-panel-header">
-                                        <strong><span class="material-icons-round" style="font-size:17px;">account_balance_wallet</span> Indikator Kelebihan Bayar Gaji (STS / TGR — Opsional)</strong>
-                                        <select class="form-control form-control-sm" id="adaKelebihanBayar" onchange="toggleStsFields('input')" style="width:auto;min-width:190px;background:#fff;">
+                                        <strong><span class="material-icons-round"
+                                                style="font-size:17px;">account_balance_wallet</span> Indikator
+                                            Kelebihan Bayar Gaji (STS / TGR — Opsional)</strong>
+                                        <select class="form-control form-control-sm" id="adaKelebihanBayar"
+                                            onchange="toggleStsFields('input')"
+                                            style="width:auto;min-width:190px;background:#fff;">
                                             <option value="Tidak" selected>Tidak Ada Kelebihan Bayar</option>
                                             <option value="Ya">Ya — Ada Kelebihan Bayar Gaji</option>
                                         </select>
                                     </div>
-                                    <div class="form-grid" id="inputStsFields" style="display:none;gap:12px;margin-top:8px;">
+                                    <div class="form-grid" id="inputStsFields"
+                                        style="display:none;gap:12px;margin-top:8px;">
                                         <div class="form-group">
                                             <label for="nominalKelebihanBayar">Nominal Kelebihan Bayar (Rp)</label>
-                                            <input type="text" class="form-control form-control-sm" id="nominalKelebihanBayar"
-                                                inputmode="numeric" placeholder="Contoh: 4500000" style="background:#fff;" />
+                                            <input type="text" class="form-control form-control-sm"
+                                                id="nominalKelebihanBayar" inputmode="numeric"
+                                                placeholder="Contoh: 4500000" style="background:#fff;" />
                                         </div>
                                         <div class="form-group">
                                             <label for="nomorSts">Nomor STS (Jika Sudah Setor)</label>
@@ -3291,7 +3308,8 @@
                                         </div>
                                         <div class="form-group full-width">
                                             <label for="statusSetorSts">Status Setor ke Kas Daerah</label>
-                                            <select class="form-control form-control-sm" id="statusSetorSts" style="background:#fff;">
+                                            <select class="form-control form-control-sm" id="statusSetorSts"
+                                                style="background:#fff;">
                                                 <option value="Belum Setor">Belum Setor (Menunggu Pengembalian)</option>
                                                 <option value="Sudah Setor">Sudah Setor (Lunas STS)</option>
                                             </select>
@@ -3654,7 +3672,8 @@
             <section class="page-section" id="page-feedback">
                 <div class="page-header">
                     <div>
-                        <h2 style="display:flex;align-items:center;gap:8px;"><span class="material-icons-round">rate_review</span> Formulir Evaluasi Pengguna</h2>
+                        <h2 style="display:flex;align-items:center;gap:8px;"><span
+                                class="material-icons-round">rate_review</span> Formulir Evaluasi Pengguna</h2>
                         <p>Membangun Layanan Gaji yang Transparan dan Bermartabat</p>
                     </div>
                 </div>
@@ -3834,16 +3853,18 @@
                 <div class="form-group" style="margin-bottom:16px;">
                     <label>Username</label>
                     <input type="text" class="form-control" id="newUsername" placeholder="Min. 3 karakter tanpa spasi"
-                        pattern="[a-zA-Z0-9._-]{3,32}" title="Hanya huruf, angka, titik, garis bawah, atau tanda hubung (3-32 karakter)"
-                        required minlength="3" maxlength="32" />
+                        pattern="[a-zA-Z0-9._-]{3,32}"
+                        title="Hanya huruf, angka, titik, garis bawah, atau tanda hubung (3-32 karakter)" required
+                        minlength="3" maxlength="32" />
                 </div>
                 <div class="form-group" style="margin-bottom:16px;">
                     <label>Password</label>
                     <div class="password-input-wrap">
-                        <input type="password" class="form-control" id="newPassword" placeholder="Min. 5 karakter" required
-                            minlength="5" />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('newPassword', this)"
-                            title="Lihat/sembunyikan password" aria-label="Lihat atau sembunyikan password">
+                        <input type="password" class="form-control" id="newPassword" placeholder="Min. 5 karakter"
+                            required minlength="5" />
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('newPassword', this)" title="Lihat/sembunyikan password"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3881,10 +3902,11 @@
                 <div class="form-group" style="margin-bottom:24px;">
                     <label>Password Baru</label>
                     <div class="password-input-wrap">
-                        <input type="password" class="form-control" id="newPwInput" placeholder="Min. 5 karakter" required
-                            minlength="5" />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('newPwInput', this)"
-                            title="Lihat/sembunyikan password" aria-label="Lihat atau sembunyikan password">
+                        <input type="password" class="form-control" id="newPwInput" placeholder="Min. 5 karakter"
+                            required minlength="5" />
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('newPwInput', this)" title="Lihat/sembunyikan password"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3907,8 +3929,11 @@
                 <div class="form-group" style="margin-bottom:14px;">
                     <label for="curOwnPwInput">Password Saat Ini</label>
                     <div class="password-input-wrap">
-                        <input type="password" class="form-control" id="curOwnPwInput" placeholder="Masukkan password saat ini" required />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('curOwnPwInput', this)" aria-label="Lihat atau sembunyikan password">
+                        <input type="password" class="form-control" id="curOwnPwInput"
+                            placeholder="Masukkan password saat ini" required />
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('curOwnPwInput', this)"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3916,8 +3941,11 @@
                 <div class="form-group" style="margin-bottom:14px;">
                     <label for="newOwnPwInput">Password Baru</label>
                     <div class="password-input-wrap">
-                        <input type="password" class="form-control" id="newOwnPwInput" placeholder="Min. 5 karakter" required minlength="5" />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('newOwnPwInput', this)" aria-label="Lihat atau sembunyikan password">
+                        <input type="password" class="form-control" id="newOwnPwInput" placeholder="Min. 5 karakter"
+                            required minlength="5" />
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('newOwnPwInput', this)"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3925,8 +3953,11 @@
                 <div class="form-group" style="margin-bottom:22px;">
                     <label for="confirmOwnPwInput">Konfirmasi Password Baru</label>
                     <div class="password-input-wrap">
-                        <input type="password" class="form-control" id="confirmOwnPwInput" placeholder="Ulangi password baru" required minlength="5" />
-                        <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('confirmOwnPwInput', this)" aria-label="Lihat atau sembunyikan password">
+                        <input type="password" class="form-control" id="confirmOwnPwInput"
+                            placeholder="Ulangi password baru" required minlength="5" />
+                        <button type="button" class="password-toggle-btn"
+                            onclick="togglePasswordVisibility('confirmOwnPwInput', this)"
+                            aria-label="Lihat atau sembunyikan password">
                             <span class="material-icons-round" style="font-size:19px;">visibility</span>
                         </button>
                     </div>
@@ -3948,12 +3979,15 @@
             <div id="detailModalContent" style="margin-bottom:14px;"></div>
             <div class="audit-section" id="detailAuditSection">
                 <div class="audit-section-header">
-                    <h4><span class="material-icons-round" style="font-size:17px;">history</span> Riwayat Aktivitas &amp; Audit Trail</h4>
+                    <h4><span class="material-icons-round" style="font-size:17px;">history</span> Riwayat Aktivitas
+                        &amp; Audit Trail</h4>
                     <span class="audit-duration-pill" id="detailDurationBadge" style="display:none;"></span>
                 </div>
-                <div id="detailAuditContent" style="font-size:12px;color:var(--text-muted);">Memuat riwayat aktivitas...</div>
+                <div id="detailAuditContent" style="font-size:12px;color:var(--text-muted);">Memuat riwayat aktivitas...
+                </div>
             </div>
-            <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--border-glass);">
+            <div
+                style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--border-glass);">
                 <button type="button" class="btn btn-primary" onclick="printCurrentDetailReceipt()">
                     <span class="material-icons-round">qr_code_2</span> Cetak Resi (QR)
                 </button>
@@ -3978,9 +4012,8 @@
                     </div>
                     <div class="form-group">
                         <label for="editNip">NIP (18 Digit) <span style="color:#c62828;">*</span></label>
-                        <input type="text" class="form-control form-control-sm" id="editNip"
-                            inputmode="numeric" maxlength="18" pattern="\d{18}"
-                            title="NIP harus terdiri dari 18 digit angka" required />
+                        <input type="text" class="form-control form-control-sm" id="editNip" inputmode="numeric"
+                            maxlength="18" pattern="\d{18}" title="NIP harus terdiri dari 18 digit angka" required />
                     </div>
                     <div class="form-group">
                         <label for="editStatusPegawai">Status Pegawai</label>
@@ -4051,8 +4084,12 @@
                     <div class="form-group full-width">
                         <div class="sts-panel" style="padding:12px 14px;">
                             <div class="sts-panel-header" style="margin-bottom:8px;">
-                                <strong><span class="material-icons-round" style="font-size:16px;">account_balance_wallet</span> Kelebihan Bayar Gaji (STS)</strong>
-                                <select class="form-control form-control-sm" id="editAdaKelebihanBayar" onchange="toggleStsFields('edit')" style="width:auto;min-width:170px;background:#fff;">
+                                <strong><span class="material-icons-round"
+                                        style="font-size:16px;">account_balance_wallet</span> Kelebihan Bayar Gaji
+                                    (STS)</strong>
+                                <select class="form-control form-control-sm" id="editAdaKelebihanBayar"
+                                    onchange="toggleStsFields('edit')"
+                                    style="width:auto;min-width:170px;background:#fff;">
                                     <option value="Tidak">Tidak Ada</option>
                                     <option value="Ya">Ya — Ada Kelebihan Bayar</option>
                                 </select>
@@ -4060,15 +4097,19 @@
                             <div class="form-grid" id="editStsFields" style="display:none;gap:10px;">
                                 <div class="form-group">
                                     <label for="editNominalKelebihanBayar">Nominal (Rp)</label>
-                                    <input type="text" class="form-control form-control-sm" id="editNominalKelebihanBayar" inputmode="numeric" placeholder="0" style="background:#fff;" />
+                                    <input type="text" class="form-control form-control-sm"
+                                        id="editNominalKelebihanBayar" inputmode="numeric" placeholder="0"
+                                        style="background:#fff;" />
                                 </div>
                                 <div class="form-group">
                                     <label for="editNomorSts">Nomor STS</label>
-                                    <input type="text" class="form-control form-control-sm" id="editNomorSts" placeholder="Nomor STS" style="background:#fff;" />
+                                    <input type="text" class="form-control form-control-sm" id="editNomorSts"
+                                        placeholder="Nomor STS" style="background:#fff;" />
                                 </div>
                                 <div class="form-group full-width">
                                     <label for="editStatusSetorSts">Status Setor STS</label>
-                                    <select class="form-control form-control-sm" id="editStatusSetorSts" style="background:#fff;">
+                                    <select class="form-control form-control-sm" id="editStatusSetorSts"
+                                        style="background:#fff;">
                                         <option value="Belum Setor">Belum Setor</option>
                                         <option value="Sudah Setor">Sudah Setor (Lunas)</option>
                                     </select>
@@ -4112,9 +4153,13 @@
             <div class="form-group" id="upChecklistGroup" style="display:none;margin-bottom:14px;">
                 <div class="checklist-box" style="padding:12px 14px;">
                     <div class="checklist-header" style="margin-bottom:8px;">
-                        <strong><span class="material-icons-round" style="font-size:16px;">fact_check</span> Checklist SOP Verifikasi</strong>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="fillTmsFromChecklist()" style="font-size:10.5px;padding:4px 9px;" title="Otomatis buat catatan Revisi (TMS) dari syarat yang belum dicentang">
-                            <span class="material-icons-round" style="font-size:14px;">auto_fix_high</span> Buat Catatan TMS
+                        <strong><span class="material-icons-round" style="font-size:16px;">fact_check</span> Checklist
+                            SOP Verifikasi</strong>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="fillTmsFromChecklist()"
+                            style="font-size:10.5px;padding:4px 9px;"
+                            title="Otomatis buat catatan Revisi (TMS) dari syarat yang belum dicentang">
+                            <span class="material-icons-round" style="font-size:14px;">auto_fix_high</span> Buat Catatan
+                            TMS
                         </button>
                     </div>
                     <div class="checklist-grid" id="upChecklistList"></div>
@@ -4134,8 +4179,10 @@
             <div class="form-group" id="upStsGroup" style="margin-bottom:14px;">
                 <div class="sts-panel" style="padding:12px 14px;">
                     <div class="sts-panel-header" style="margin-bottom:8px;">
-                        <strong><span class="material-icons-round" style="font-size:16px;">account_balance_wallet</span> Kelebihan Bayar Gaji (STS)</strong>
-                        <select class="form-control form-control-sm" id="upAdaKelebihanBayar" onchange="toggleStsFields('up')" style="width:auto;min-width:170px;background:#fff;">
+                        <strong><span class="material-icons-round" style="font-size:16px;">account_balance_wallet</span>
+                            Kelebihan Bayar Gaji (STS)</strong>
+                        <select class="form-control form-control-sm" id="upAdaKelebihanBayar"
+                            onchange="toggleStsFields('up')" style="width:auto;min-width:170px;background:#fff;">
                             <option value="Tidak">Tidak Ada</option>
                             <option value="Ya">Ya — Ada Kelebihan Bayar</option>
                         </select>
@@ -4143,11 +4190,13 @@
                     <div class="form-grid" id="upStsFields" style="display:none;gap:10px;">
                         <div class="form-group">
                             <label for="upNominalKelebihanBayar">Nominal (Rp)</label>
-                            <input type="text" class="form-control form-control-sm" id="upNominalKelebihanBayar" inputmode="numeric" placeholder="0" style="background:#fff;" />
+                            <input type="text" class="form-control form-control-sm" id="upNominalKelebihanBayar"
+                                inputmode="numeric" placeholder="0" style="background:#fff;" />
                         </div>
                         <div class="form-group">
                             <label for="upNomorSts">Nomor STS</label>
-                            <input type="text" class="form-control form-control-sm" id="upNomorSts" placeholder="Nomor STS" style="background:#fff;" />
+                            <input type="text" class="form-control form-control-sm" id="upNomorSts"
+                                placeholder="Nomor STS" style="background:#fff;" />
                         </div>
                         <div class="form-group full-width">
                             <label for="upStatusSetorSts">Status Setor STS</label>
@@ -4164,7 +4213,8 @@
                 <textarea class="form-control" id="upKeterangan" rows="3"
                     placeholder="Tuliskan catatan revisi (TMS) atau informasi pengambilan berkas..."
                     style="resize:vertical;min-height:70px;"></textarea>
-                <small style="color:var(--text-muted);font-size:11px;margin-top:2px;">Tautan dokumen E-Arsip (jika ada) akan tetap dipertahankan secara otomatis.</small>
+                <small style="color:var(--text-muted);font-size:11px;margin-top:2px;">Tautan dokumen E-Arsip (jika ada)
+                    akan tetap dipertahankan secara otomatis.</small>
             </div>
             <div style="display:flex;gap:12px;justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary" onclick="closeUpdateStatusModal()"><span
