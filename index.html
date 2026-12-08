@@ -2619,6 +2619,56 @@
             border: 1px solid rgba(46, 125, 50, 0.24);
         }
 
+        .nip-feedback {
+            margin-top: 5px;
+            font-size: 11.5px;
+            line-height: 1.4;
+            padding: 5px 9px;
+            border-radius: 6px;
+        }
+
+        .nip-feedback.ok {
+            background: rgba(46, 125, 50, 0.08);
+            border: 1px solid rgba(46, 125, 50, 0.24);
+            color: #1b5e20;
+        }
+
+        .nip-feedback.warn {
+            background: rgba(230, 81, 0, 0.08);
+            border: 1px solid rgba(230, 81, 0, 0.28);
+            color: #bf360c;
+        }
+
+        .nip-feedback.info {
+            background: rgba(26, 35, 126, 0.05);
+            border: 1px solid rgba(26, 35, 126, 0.14);
+            color: var(--text-secondary);
+        }
+
+        .nip-autofill-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: rgba(26, 35, 126, 0.055);
+            border: 1px solid rgba(26, 35, 126, 0.22);
+            border-left: 4px solid var(--accent-blue);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            font-size: 12.5px;
+        }
+
+        .nip-duplicate-card {
+            background: rgba(230, 81, 0, 0.075);
+            border: 1px solid rgba(230, 81, 0, 0.34);
+            border-left: 4px solid #e65100;
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            font-size: 12.5px;
+            color: #9a3412;
+        }
+
         .sts-panel {
             background: rgba(230, 81, 0, 0.045);
             border: 1px solid rgba(230, 81, 0, 0.22);
@@ -3222,9 +3272,10 @@
                                 <div id="unitKerjaManualGroup" style="display:none;margin-top:8px;">
                                     <input type="text" class="form-control" id="unitKerjaManual"
                                         placeholder="Ketik nama lengkap sekolah / unit kerja (Contoh: SMAN 21 Medan / SLB ...)" />
-                                    <small style="color:var(--text-muted);font-size:11.5px;display:block;margin-top:3px;">
-                                        Isi manual jika nama sekolah belum terdaftar pada daftar di atas.
-                                    </small>
+                                    <label style="display:flex;align-items:center;gap:7px;margin-top:6px;cursor:pointer;font-weight:normal;">
+                                        <input type="checkbox" id="saveSekolahToMaster" checked />
+                                        <span style="color:var(--text-secondary);font-size:12px;">Simpan sekolah ini ke daftar master <strong>SEKOLAH</strong> agar muncul otomatis di pencarian berikutnya</span>
+                                    </label>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -3235,8 +3286,11 @@
                             <div class="form-group">
                                 <label for="nip">NIP (18 Digit)</label>
                                 <input type="text" class="form-control" id="nip"
-                                    placeholder="18 digit Nomor Induk Pegawai" inputmode="numeric" maxlength="18"
-                                    pattern="\d{18}" title="NIP harus terdiri dari 18 digit angka" required />
+                                    placeholder="18 digit Nomor Induk Pegawai (boleh tempel dengan spasi)"
+                                    inputmode="numeric" maxlength="24"
+                                    oninput="onNipInputChange()"
+                                    title="NIP harus terdiri dari 18 digit angka" required />
+                                <div id="nipStructureHint" class="nip-feedback" style="display:none;"></div>
                             </div>
                             <div class="form-group">
                                 <label for="statusPegawai">Status Pegawai</label>
@@ -3251,6 +3305,9 @@
                                 <input type="text" class="form-control" id="jabatan" placeholder="Jabatan pemohon"
                                     required />
                             </div>
+                            <!-- Auto-Fill Identitas & Peringatan Berkas Ganda berdasarkan NIP -->
+                            <div class="form-group full-width" id="nipAutofillBanner" style="display:none;"></div>
+                            <div class="form-group full-width" id="nipDuplicateBanner" style="display:none;"></div>
                             <div class="form-group">
                                 <label for="kategoriUtama">Kategori Layanan</label>
                                 <select class="form-control" id="kategoriUtama" name="kategoriUtama" required
@@ -3398,11 +3455,17 @@
                                     placeholder="Catatan tambahan berkas, mis. nama ahli waris, diberikan pensiun sampai akhir bulan ..., atau keterangan khusus lainnya"></textarea>
                             </div>
                         </div>
-                        <div style="display:flex;gap:12px;margin-top:28px;justify-content:flex-end;">
-                            <button type="button" class="btn btn-secondary" onclick="resetForm()"><span
-                                    class="material-icons-round">restart_alt</span> Reset</button>
-                            <button type="submit" class="btn btn-primary" id="submitBtn"><span
-                                    class="material-icons-round">save</span> Simpan Data</button>
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-top:24px;padding-top:16px;border-top:1px solid var(--border-glass);">
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);margin:0;">
+                                <input type="checkbox" id="keepWilayahAfterSubmit" />
+                                <span><strong>Mode Input Bundel:</strong> Pertahankan Satuan Kerja &amp; Kab/Kota setelah simpan</span>
+                            </label>
+                            <div style="display:flex;gap:12px;">
+                                <button type="button" class="btn btn-secondary" onclick="resetForm()"><span
+                                        class="material-icons-round">restart_alt</span> Reset</button>
+                                <button type="submit" class="btn btn-primary" id="submitBtn"><span
+                                        class="material-icons-round">save</span> Simpan Data</button>
+                            </div>
                         </div>
                     </form>
                 </div>
@@ -4441,6 +4504,8 @@
             allUsers = [];
             lastDashboardStats = null;
             parsedImportRows = [];
+            nipLookupCache = {};
+            if (typeof clearNipHelpers === 'function') clearNipHelpers();
             activeQuickStatus = '';
             currentDataPage = 1;
             if (typeof selectedBatchIds !== 'undefined' && selectedBatchIds) selectedBatchIds.clear();
@@ -5206,6 +5271,7 @@
                         currentSekolahList = Array.isArray(sekolahList) ? sekolahList.slice().sort() : [];
                         if (searchWrap) searchWrap.style.display = 'block';
                         renderUnitKerjaOptions('');
+                        applyPendingUnitKerjaSelection();
                     } catch (e) {
                         ukSel.innerHTML = '<option value="">-- Gagal Merender Data Sekolah --</option><option value="' + UNIT_KERJA_CUSTOM_VALUE + '">+ Sekolah Tidak Terdaftar (Isi Nama Sekolah Sendiri)</option>';
                         ukSel.disabled = false;
@@ -5661,6 +5727,332 @@
                 }
             }
             renderSopChecklist('inputChecklistList', 'inputChecklistGroup', urusanVal, []);
+            renderNipBanners();
+        }
+
+        // ============================================================
+        // SMART NIP: VALIDASI STRUKTUR, AUTO-FILL RIWAYAT & ANTI DUPLIKAT
+        // ============================================================
+        var nipLookupCache = {};
+        var currentNipLookupData = null;
+        var currentExactDuplicate = null;
+        var nipLookupSeq = 0;
+        var nipLookupDebounceTimer = null;
+        var pendingAutoFillUnitKerja = '';
+
+        function validateNipStructure(nip18) {
+            var digits = String(nip18 || '').replace(/\D/g, '');
+            if (digits.length !== 18) return { valid: false, warnings: ['NIP harus tepat 18 digit angka.'], birthText: '', genderText: '' };
+
+            var warnings = [];
+            var yyyy = parseInt(digits.slice(0, 4), 10);
+            var mm = parseInt(digits.slice(4, 6), 10);
+            var dd = parseInt(digits.slice(6, 8), 10);
+            var genderDigit = digits.charAt(14);
+            var currentYear = new Date().getFullYear();
+
+            var birthText = '';
+            var validBirth = false;
+            if (yyyy < 1940 || yyyy > currentYear - 17) {
+                warnings.push('Tahun lahir pada NIP (' + yyyy + ') tampak tidak wajar');
+            } else if (mm < 1 || mm > 12) {
+                warnings.push('Bulan lahir pada NIP (' + digits.slice(4, 6) + ') harus antara 01–12');
+            } else {
+                var dt = new Date(yyyy, mm - 1, dd);
+                if (dt.getFullYear() !== yyyy || dt.getMonth() !== (mm - 1) || dt.getDate() !== dd) {
+                    warnings.push('Tanggal lahir pada NIP (' + dd + '/' + mm + '/' + yyyy + ') tidak valid di kalender');
+                } else {
+                    validBirth = true;
+                    birthText = dd + ' ' + NAMA_BULAN_SHORT[mm - 1] + ' ' + yyyy;
+                }
+            }
+
+            var genderText = '';
+            if (genderDigit === '1') {
+                genderText = 'Laki-laki';
+            } else if (genderDigit === '2') {
+                genderText = 'Perempuan';
+            } else {
+                warnings.push('Digit ke-15 (jenis kelamin: "' + genderDigit + '") harus 1 (Laki-laki) atau 2 (Perempuan)');
+            }
+
+            return {
+                valid: warnings.length === 0 && validBirth,
+                warnings: warnings,
+                birthText: birthText,
+                genderText: genderText
+            };
+        }
+
+        function clearNipHelpers() {
+            currentNipLookupData = null;
+            currentExactDuplicate = null;
+            pendingAutoFillUnitKerja = '';
+            var hint = document.getElementById('nipStructureHint');
+            var af = document.getElementById('nipAutofillBanner');
+            var dup = document.getElementById('nipDuplicateBanner');
+            if (hint) { hint.style.display = 'none'; hint.innerHTML = ''; }
+            if (af) { af.style.display = 'none'; af.innerHTML = ''; }
+            if (dup) { dup.style.display = 'none'; dup.innerHTML = ''; }
+        }
+
+        function buildLocalNipLookup(nip18) {
+            if (!Array.isArray(allData) || allData.length === 0) return null;
+            var matches = [];
+            var nowMs = Date.now();
+            allData.forEach(function (item) {
+                if (String(item.nip || '').replace(/\D/g, '') === nip18) {
+                    var daysAgo = 9999;
+                    var p = String(item.timestamp || '').split('/');
+                    if (p.length === 3) {
+                        var dt = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+                        if (!isNaN(dt.getTime())) daysAgo = Math.max(0, Math.floor((nowMs - dt.getTime()) / (1000 * 60 * 60 * 24)));
+                    }
+                    matches.push({ item: item, daysAgo: daysAgo });
+                }
+            });
+            if (matches.length === 0) return null;
+            var latest = matches[0].item;
+            return {
+                status: 'success',
+                found: true,
+                latestProfile: {
+                    namaPemohon: latest.namaPemohon || '',
+                    nip: nip18,
+                    statusPegawai: latest.statusPegawai || '',
+                    jabatan: latest.jabatan || '',
+                    satuanKerja: latest.satuanKerja || '',
+                    kabKota: latest.kabKota || '',
+                    unitKerja: latest.unitKerja || '',
+                    noHp: latest.noHp || ''
+                },
+                recentRecords: matches.slice(0, 8).map(function (m) {
+                    return {
+                        id: m.item.id || '',
+                        timestamp: m.item.timestamp || '',
+                        daysAgo: m.daysAgo,
+                        kategoriUtama: m.item.kategoriUtama || '',
+                        urusan: m.item.urusan || '',
+                        status: m.item.status || 'Menunggu Verifikasi',
+                        noSkpp: m.item.noSkpp || '',
+                        operator: m.item.operator || ''
+                    };
+                })
+            };
+        }
+
+        function onNipInputChange() {
+            var nipEl = document.getElementById('nip');
+            var hintEl = document.getElementById('nipStructureHint');
+            if (!nipEl) return;
+
+            var clean = String(nipEl.value || '').replace(/\D/g, '').slice(0, 18);
+            if (nipEl.value !== clean) nipEl.value = clean;
+
+            if (clean.length === 0) {
+                clearNipHelpers();
+                return;
+            }
+
+            if (clean.length < 18) {
+                currentNipLookupData = null;
+                currentExactDuplicate = null;
+                var af = document.getElementById('nipAutofillBanner');
+                var dup = document.getElementById('nipDuplicateBanner');
+                if (af) af.style.display = 'none';
+                if (dup) dup.style.display = 'none';
+                if (hintEl) {
+                    hintEl.className = 'nip-feedback info';
+                    hintEl.style.display = 'block';
+                    hintEl.textContent = clean.length + ' / 18 digit angka';
+                }
+                return;
+            }
+
+            // 1. Validasi cerdas 18 digit NIP (Tgl Lahir & Jenis Kelamin)
+            var check = validateNipStructure(clean);
+            if (hintEl) {
+                hintEl.style.display = 'block';
+                if (check.valid) {
+                    hintEl.className = 'nip-feedback ok';
+                    hintEl.innerHTML = '✓ <strong>Struktur NIP valid</strong> · Tgl Lahir: <strong>' + escapeHtml(check.birthText) + '</strong> · ' + escapeHtml(check.genderText);
+                } else {
+                    hintEl.className = 'nip-feedback warn';
+                    hintEl.innerHTML = '⚠️ <strong>Periksa kembali NIP:</strong> ' + escapeHtml(check.warnings.join('; '));
+                }
+            }
+
+            // 2. Cek riwayat NIP (Auto-Fill & Anti-Duplikat)
+            if (nipLookupCache[clean]) {
+                currentNipLookupData = nipLookupCache[clean];
+                renderNipBanners();
+                return;
+            }
+
+            // Tampilkan hasil lokal dulu (instan jika allData sudah termuat)
+            var localHit = buildLocalNipLookup(clean);
+            if (localHit) {
+                currentNipLookupData = localHit;
+                renderNipBanners();
+            }
+
+            // Lalu ambil data lengkap terbaru dari server (debounced)
+            if (nipLookupDebounceTimer) clearTimeout(nipLookupDebounceTimer);
+            var reqId = ++nipLookupSeq;
+            nipLookupDebounceTimer = setTimeout(function () {
+                if (!SESSION || !SESSION.token) return;
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (reqId !== nipLookupSeq) return;
+                        if (!res || res.status !== 'success') return;
+                        nipLookupCache[clean] = res;
+                        currentNipLookupData = res;
+                        renderNipBanners();
+                    })
+                    .withFailureHandler(function () { /* Diamkan agar tidak mengganggu input jika offline/GAS lama */ })
+                    .lookupNipInfo(SESSION.token, clean);
+            }, 250);
+        }
+
+        function renderNipBanners() {
+            var afEl = document.getElementById('nipAutofillBanner');
+            var dupEl = document.getElementById('nipDuplicateBanner');
+            currentExactDuplicate = null;
+
+            if (!currentNipLookupData || !currentNipLookupData.found) {
+                if (afEl) afEl.style.display = 'none';
+                if (dupEl) dupEl.style.display = 'none';
+                return;
+            }
+
+            // Banner Auto-Fill Identitas dari Riwayat NIP
+            var prof = currentNipLookupData.latestProfile;
+            if (afEl && prof) {
+                afEl.style.display = 'block';
+                afEl.innerHTML = '<div class="nip-autofill-card">' +
+                    '<div>' +
+                    '<div style="font-weight:700;color:var(--accent-blue);margin-bottom:2px;">👤 Riwayat Pegawai Ditemukan di SIDILAGA</div>' +
+                    '<div style="color:var(--text-secondary);"><strong>' + escapeHtml(prof.namaPemohon) + '</strong>' +
+                    (prof.statusPegawai ? ' (' + escapeHtml(prof.statusPegawai) + ')' : '') +
+                    (prof.jabatan ? ' · ' + escapeHtml(prof.jabatan) : '') +
+                    (prof.unitKerja ? '<br>' + escapeHtml(prof.unitKerja) + (prof.kabKota && prof.kabKota !== '-' ? ' — ' + escapeHtml(prof.kabKota) : '') : '') +
+                    '</div></div>' +
+                    '<button type="button" class="btn btn-primary btn-sm" onclick="applyNipAutofill()" style="white-space:nowrap;">' +
+                    '<span class="material-icons-round" style="font-size:15px;">auto_fix_high</span> Isi Otomatis Data Pegawai</button>' +
+                    '</div>';
+            }
+
+            // Banner Deteksi Berkas Ganda (Anti Double-Input)
+            var records = Array.isArray(currentNipLookupData.recentRecords) ? currentNipLookupData.recentRecords : [];
+            var selectedUrusan = document.getElementById('urusan') ? String(document.getElementById('urusan').value || '').trim() : '';
+            var exactDup = null;
+            var activeOthers = [];
+
+            records.forEach(function (r) {
+                var isSameUrusan = selectedUrusan && String(r.urusan || '').trim().toLowerCase() === selectedUrusan.toLowerCase();
+                var isActive = String(r.status || '').trim().toLowerCase() !== 'selesai';
+                var isRecent = (typeof r.daysAgo === 'number' && r.daysAgo <= 30);
+
+                if (isSameUrusan && (isActive || isRecent)) {
+                    if (!exactDup) exactDup = r;
+                } else if (isActive) {
+                    activeOthers.push(r);
+                }
+            });
+
+            currentExactDuplicate = exactDup;
+
+            if (dupEl) {
+                if (exactDup) {
+                    dupEl.style.display = 'block';
+                    dupEl.innerHTML = '<div class="nip-duplicate-card">' +
+                        '<div style="font-weight:700;margin-bottom:3px;">⚠️ Peringatan Potensi Berkas Ganda (Anti Double-Input)</div>' +
+                        '<div>NIP ini sudah tercatat mengajukan layanan <strong>' + escapeHtml(exactDup.urusan) + '</strong> ' +
+                        '(ID: <strong>' + escapeHtml(exactDup.id) + '</strong> · Tanggal: ' + escapeHtml(exactDup.timestamp) +
+                        ' · Status: <strong>' + escapeHtml(exactDup.status) + '</strong>). Pastikan berkas ini bukan pengajuan ganda sebelum menyimpan.</div>' +
+                        '</div>';
+                } else if (activeOthers.length > 0) {
+                    var top = activeOthers[0];
+                    dupEl.style.display = 'block';
+                    dupEl.innerHTML = '<div class="nip-duplicate-card" style="background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.35);color:#92400e;">' +
+                        '<div style="font-weight:700;margin-bottom:2px;">ℹ️ Info Berkas Aktif Lainnya untuk NIP Ini</div>' +
+                        '<div>Terdapat ' + activeOthers.length + ' berkas belum selesai: <strong>' + escapeHtml(top.urusan) + '</strong> ' +
+                        '(ID: <strong>' + escapeHtml(top.id) + '</strong> · ' + escapeHtml(top.timestamp) + ' · Status: <strong>' + escapeHtml(top.status) + '</strong>).</div>' +
+                        '</div>';
+                } else {
+                    dupEl.style.display = 'none';
+                    dupEl.innerHTML = '';
+                }
+            }
+        }
+
+        function applyPendingUnitKerjaSelection() {
+            if (!pendingAutoFillUnitKerja) return;
+            var targetUnit = pendingAutoFillUnitKerja;
+            pendingAutoFillUnitKerja = '';
+
+            var ukSel = document.getElementById('unitKerja');
+            var manInp = document.getElementById('unitKerjaManual');
+            if (!ukSel) return;
+
+            var matched = currentSekolahList.find(function (s) {
+                return String(s).trim().toLowerCase() === targetUnit.toLowerCase();
+            });
+            if (matched) {
+                ukSel.value = matched;
+                onUnitKerjaChange();
+            } else {
+                ukSel.value = UNIT_KERJA_CUSTOM_VALUE;
+                onUnitKerjaChange();
+                if (manInp) manInp.value = targetUnit;
+            }
+        }
+
+        function applyNipAutofill() {
+            if (!currentNipLookupData || !currentNipLookupData.latestProfile) return;
+            var p = currentNipLookupData.latestProfile;
+
+            if (p.namaPemohon && document.getElementById('namaPemohon')) document.getElementById('namaPemohon').value = p.namaPemohon;
+            if (p.statusPegawai && document.getElementById('statusPegawai')) document.getElementById('statusPegawai').value = p.statusPegawai;
+            if (p.jabatan && document.getElementById('jabatan')) document.getElementById('jabatan').value = p.jabatan;
+            if (p.noHp && document.getElementById('noHp')) document.getElementById('noHp').value = p.noHp;
+
+            var skSel = document.getElementById('satuanKerja');
+            var kkSel = document.getElementById('kabKota');
+            var chkInternal = document.getElementById('isPegawaiInternal');
+
+            if (skSel && p.satuanKerja) {
+                var skExists = Array.from(skSel.options).some(function (o) { return o.value === p.satuanKerja; });
+                if (skExists) {
+                    var isInternalCabdis = /^kantor\s+/i.test(String(p.unitKerja || '').trim());
+                    if (chkInternal) chkInternal.checked = isInternalCabdis;
+
+                    var alreadySameArea = (skSel.value === p.satuanKerja) &&
+                        (isDinasOrUptd(p.satuanKerja) || (kkSel && kkSel.value === p.kabKota));
+
+                    if (!isDinasOrUptd(p.satuanKerja) && !isInternalCabdis && p.unitKerja && p.unitKerja !== '-') {
+                        pendingAutoFillUnitKerja = p.unitKerja;
+                    } else {
+                        pendingAutoFillUnitKerja = '';
+                    }
+
+                    if (alreadySameArea && !isDinasOrUptd(p.satuanKerja) && !isInternalCabdis && currentSekolahList.length > 0) {
+                        applyPendingUnitKerjaSelection();
+                    } else {
+                        skSel.value = p.satuanKerja;
+                        onSatuanKerjaChange();
+                        if (!isDinasOrUptd(p.satuanKerja) && kkSel && p.kabKota) {
+                            var kkExists = Array.from(kkSel.options).some(function (o) { return o.value === p.kabKota; });
+                            if (kkExists) {
+                                kkSel.value = p.kabKota;
+                                onKabKotaChange();
+                            }
+                        }
+                    }
+                }
+            }
+
+            showToast('Identitas pegawai diisi otomatis dari riwayat SIDILAGA.', 'success');
         }
 
         function composeInputKeterangan() {
@@ -5716,8 +6108,9 @@
                 return;
             }
 
+            var isCustomSekolah = ukSel && ukSel.value === UNIT_KERJA_CUSTOM_VALUE;
             var finalUnitKerja = ukSel ? String(ukSel.value || '').trim() : '';
-            if (finalUnitKerja === UNIT_KERJA_CUSTOM_VALUE) {
+            if (isCustomSekolah) {
                 var manInp = document.getElementById('unitKerjaManual');
                 finalUnitKerja = manInp ? manInp.value.trim() : '';
                 if (!finalUnitKerja) {
@@ -5731,6 +6124,7 @@
                 return;
             }
 
+            var saveMasterChk = document.getElementById('saveSekolahToMaster');
             var formData = {
                 kabKota: form.kabKota.value,
                 satuanKerja: document.getElementById('satuanKerja').value,
@@ -5739,6 +6133,7 @@
                 statusPegawai: document.getElementById('statusPegawai') ? document.getElementById('statusPegawai').value : '',
                 jabatan: document.getElementById('jabatan').value.trim(),
                 unitKerja: finalUnitKerja,
+                saveSekolahToMaster: Boolean(isCustomSekolah && saveMasterChk && saveMasterChk.checked),
                 kategoriUtama: document.getElementById('kategoriUtama').value,
                 jenisLayanan: form.urusan.value,
                 urusan: form.urusan.value,
@@ -5754,65 +6149,85 @@
                 operator: (SESSION.role === 'admin' ? document.getElementById('operator').value : (SESSION.nama || document.getElementById('operator').value))
             };
 
-            var fileInput = document.getElementById('dokumenUpload');
-            if (fileInput.files && fileInput.files.length > 0) {
-                var file = fileInput.files[0];
-                var MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
-                if (file.size > MAX_FILE_BYTES) {
-                    showToast('Ukuran file terlalu besar (maksimal 8 MB). Silakan kompres file terlebih dahulu.', 'error');
-                    return;
-                }
-                formData.dokumenName = file.name;
+            var proceedSave = function () {
+                var fileInput = document.getElementById('dokumenUpload');
+                if (fileInput.files && fileInput.files.length > 0) {
+                    var file = fileInput.files[0];
+                    var MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
+                    if (file.size > MAX_FILE_BYTES) {
+                        showToast('Ukuran file terlalu besar (maksimal 8 MB). Silakan kompres file terlebih dahulu.', 'error');
+                        return;
+                    }
+                    formData.dokumenName = file.name;
 
-                submitBtn.disabled = true; showLoading();
+                    submitBtn.disabled = true; showLoading();
 
-                var failFileRead = function (msg) {
-                    hideLoading();
-                    submitBtn.disabled = false;
-                    showToast(msg || 'Gagal membaca file dokumen. Pastikan file tidak rusak.', 'error');
-                };
+                    var failFileRead = function (msg) {
+                        hideLoading();
+                        submitBtn.disabled = false;
+                        showToast(msg || 'Gagal membaca file dokumen. Pastikan file tidak rusak.', 'error');
+                    };
 
-                if (file.type && file.type.startsWith('image/')) {
-                    var reader = new FileReader();
-                    reader.onerror = function () { failFileRead('Gagal membaca file gambar.'); };
-                    reader.onload = function (evt) {
-                        var img = new Image();
-                        img.onerror = function () { failFileRead('File gambar rusak atau format tidak didukung.'); };
-                        img.onload = function () {
-                            try {
-                                var max_w = 1200; var max_h = 1200;
-                                var w = img.width; var h = img.height;
-                                if (w > max_w) { h *= max_w / w; w = max_w; }
-                                if (h > max_h) { w *= max_h / h; h = max_h; }
-                                var canvas = document.createElement('canvas');
-                                canvas.width = Math.max(1, Math.round(w));
-                                canvas.height = Math.max(1, Math.round(h));
-                                var ctx = canvas.getContext('2d');
-                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                formData.dokumenData = canvas.toDataURL('image/jpeg', 0.65);
-                                // Pastikan ekstensi sesuai format JPEG hasil kompresi
-                                formData.dokumenName = String(file.name).replace(/\.[^.]+$/, '') + '.jpg';
-                                sendDataToBackend(formData);
-                            } catch (err) {
-                                failFileRead('Gagal memproses gambar: ' + err.message);
-                            }
+                    if (file.type && file.type.startsWith('image/')) {
+                        var reader = new FileReader();
+                        reader.onerror = function () { failFileRead('Gagal membaca file gambar.'); };
+                        reader.onload = function (evt) {
+                            var img = new Image();
+                            img.onerror = function () { failFileRead('File gambar rusak atau format tidak didukung.'); };
+                            img.onload = function () {
+                                try {
+                                    var max_w = 1200; var max_h = 1200;
+                                    var w = img.width; var h = img.height;
+                                    if (w > max_w) { h *= max_w / w; w = max_w; }
+                                    if (h > max_h) { w *= max_h / h; h = max_h; }
+                                    var canvas = document.createElement('canvas');
+                                    canvas.width = Math.max(1, Math.round(w));
+                                    canvas.height = Math.max(1, Math.round(h));
+                                    var ctx = canvas.getContext('2d');
+                                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                    formData.dokumenData = canvas.toDataURL('image/jpeg', 0.65);
+                                    formData.dokumenName = String(file.name).replace(/\.[^.]+$/, '') + '.jpg';
+                                    sendDataToBackend(formData);
+                                } catch (err) {
+                                    failFileRead('Gagal memproses gambar: ' + err.message);
+                                }
+                            };
+                            img.src = evt.target.result;
                         };
-                        img.src = evt.target.result;
-                    };
-                    reader.readAsDataURL(file);
+                        reader.readAsDataURL(file);
+                    } else {
+                        var reader2 = new FileReader();
+                        reader2.onerror = function () { failFileRead('Gagal membaca file PDF.'); };
+                        reader2.onload = function (evt) {
+                            formData.dokumenData = evt.target.result;
+                            sendDataToBackend(formData);
+                        };
+                        reader2.readAsDataURL(file);
+                    }
                 } else {
-                    var reader2 = new FileReader();
-                    reader2.onerror = function () { failFileRead('Gagal membaca file PDF.'); };
-                    reader2.onload = function (evt) {
-                        formData.dokumenData = evt.target.result;
-                        sendDataToBackend(formData);
-                    };
-                    reader2.readAsDataURL(file);
+                    submitBtn.disabled = true; showLoading();
+                    sendDataToBackend(formData);
                 }
-            } else {
-                submitBtn.disabled = true; showLoading();
-                sendDataToBackend(formData);
+            };
+
+            // Jika terdeteksi berkas ganda aktif/terbaru (<=30 hari), minta konfirmasi operator
+            if (currentExactDuplicate) {
+                var d = currentExactDuplicate;
+                openUiDialog({
+                    tone: 'warning',
+                    icon: 'warning_amber',
+                    title: 'Terdeteksi Berkas Serupa — Tetap Simpan?',
+                    desc: 'NIP ' + nipDigits + ' sudah memiliki berkas "' + d.urusan + '" (ID: ' + d.id + ', Tanggal: ' + d.timestamp + ', Status: ' + d.status + '). Apakah Anda yakin ingin tetap menyimpan pengajuan baru ini?',
+                    cancelText: 'Periksa Kembali',
+                    confirmText: 'Ya, Tetap Simpan',
+                    confirmIcon: 'save',
+                    confirmClass: 'btn-primary',
+                    onConfirm: proceedSave
+                });
+                return;
             }
+
+            proceedSave();
         }
 
         function sendDataToBackend(formData) {
@@ -5821,26 +6236,87 @@
                     hideLoading(); document.getElementById('submitBtn').disabled = false;
                     if (handleUnauthorized(result)) return;
                     if (result && result.status === 'success') {
-                        if (result.uploadWarning) {
-                            showToast(result.message, 'warning', 'Tersimpan dengan Peringatan E-Arsip');
-                        } else {
-                            showToast(result.message, 'success');
+                        // Invalidate cache NIP agar lookup berikutnya memuat berkas terbaru
+                        if (formData.nip) delete nipLookupCache[formData.nip];
+
+                        // Jika sekolah manual baru ditambahkan ke master SEKOLAH, masukkan juga ke list lokal
+                        if (result.sekolahAddedToMaster && formData.unitKerja && currentSekolahList.indexOf(formData.unitKerja) === -1) {
+                            currentSekolahList.push(formData.unitKerja);
+                            currentSekolahList.sort();
                         }
+
+                        var keepChk = document.getElementById('keepWilayahAfterSubmit');
+                        var shouldKeepWilayah = Boolean(keepChk && keepChk.checked);
+                        var savedSk = document.getElementById('satuanKerja') ? document.getElementById('satuanKerja').value : '';
+                        var savedKk = document.getElementById('kabKota') ? document.getElementById('kabKota').value : '';
+                        var savedInternal = document.getElementById('isPegawaiInternal') ? document.getElementById('isPegawaiInternal').checked : false;
+                        var savedSekolahList = currentSekolahList.slice();
+
+                        var msgExtra = result.sekolahAddedToMaster ? ' · Sekolah baru tersimpan ke master.' : '';
+                        if (result.uploadWarning) {
+                            showToast(result.message + msgExtra, 'warning', 'Tersimpan dengan Peringatan E-Arsip');
+                        } else {
+                            showToast(result.message + msgExtra, 'success');
+                        }
+
                         document.getElementById('inputForm').reset();
+                        clearNipHelpers();
                         if (document.getElementById('adaKelebihanBayar')) {
                             document.getElementById('adaKelebihanBayar').value = 'Tidak';
                             toggleStsFields('input');
                         }
-                        onSatuanKerjaChange();
+
+                        if (shouldKeepWilayah && savedSk) {
+                            if (keepChk) keepChk.checked = true;
+                            var skSel = document.getElementById('satuanKerja');
+                            var kkSel = document.getElementById('kabKota');
+                            var kkGroup = document.getElementById('kabKotaGroup');
+                            var chkInt = document.getElementById('isPegawaiInternal');
+                            var ukSel = document.getElementById('unitKerja');
+                            var searchWrap = document.getElementById('unitKerjaSearchWrap');
+
+                            if (skSel) skSel.value = savedSk;
+                            if (chkInt) chkInt.checked = savedInternal;
+
+                            if (isDinasOrUptd(savedSk) || savedInternal) {
+                                onSatuanKerjaChange();
+                                if (!isDinasOrUptd(savedSk) && kkSel && savedKk) {
+                                    kkSel.value = savedKk;
+                                    onKabKotaChange();
+                                }
+                            } else {
+                                // Pulihkan dropdown Kab/Kota & daftar sekolah tanpa refetch ke server
+                                if (kkGroup) kkGroup.style.display = '';
+                                if (kkSel) {
+                                    kkSel.required = true;
+                                    kkSel.innerHTML = '<option value="">-- Pilih Kab/Kota --</option>';
+                                    (satuanKerjaMapGlobal[savedSk] || []).forEach(function (kk) {
+                                        var opt = document.createElement('option');
+                                        opt.value = kk; opt.textContent = kk;
+                                        kkSel.appendChild(opt);
+                                    });
+                                    kkSel.value = savedKk;
+                                }
+                                currentSekolahList = savedSekolahList;
+                                resetUnitKerjaManual(false);
+                                if (searchWrap) searchWrap.style.display = 'block';
+                                if (ukSel) ukSel.disabled = false;
+                                renderUnitKerjaOptions('');
+                            }
+                        } else {
+                            onSatuanKerjaChange();
+                        }
+
                         onKategoriUtamaChange();
                         syncOperatorField();
+
                         if (result.receipt) {
                             var rec = result.receipt;
                             openUiDialog({
                                 tone: 'success',
                                 icon: 'task_alt',
                                 title: 'Berkas Berhasil Terdaftar!',
-                                desc: 'ID Registrasi: ' + rec.id + ' (' + rec.namaPemohon + '). Anda dapat langsung mencetak Tanda Terima Digital (Resi + QR Code Tracking) untuk diserahkan kepada pemohon.',
+                                desc: 'ID Registrasi: ' + rec.id + ' (' + rec.namaPemohon + ').' + (shouldKeepWilayah ? ' Wilayah kerja dipertahankan untuk input bundel berikutnya.' : '') + ' Anda dapat langsung mencetak Tanda Terima Digital (Resi + QR Code Tracking).',
                                 cancelText: 'Tutup',
                                 confirmText: 'Cetak Resi (QR)',
                                 confirmIcon: 'qr_code_2',
@@ -5863,6 +6339,7 @@
             document.getElementById('inputForm').reset();
             currentSekolahList = [];
             resetUnitKerjaManual(true);
+            clearNipHelpers();
             var kkSel = document.getElementById('kabKota');
             var kkGroup = document.getElementById('kabKotaGroup');
             if (kkGroup) kkGroup.style.display = '';

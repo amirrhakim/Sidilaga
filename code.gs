@@ -238,6 +238,7 @@ const API_ALLOWED_ACTIONS = {
   resetPassword: resetPassword,
   getFormOptions: getFormOptions,
   getSekolahByKabKota: getSekolahByKabKota,
+  lookupNipInfo: lookupNipInfo,
   submitData: submitData,
   getAllData: getAllData,
   updateDataStatus: updateDataStatus,
@@ -1304,6 +1305,110 @@ function getSekolahByKabKota(token, kabKota) {
   }
 }
 
+function addSekolahToMasterIfMissing(kabKota, namaSekolah) {
+  try {
+    const kabClean = normalizeKabKotaName(kabKota);
+    const sekClean = String(namaSekolah || '').replace(/\s+/g, ' ').trim();
+    if (!kabClean || kabClean === '-' || !sekClean || sekClean === '-') return false;
+    if (/^kantor\s+/i.test(sekClean)) return false;
+
+    const sheet = getOrCreateSheet(CONFIG.SHEETS.SEKOLAH);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(['Kab_Kota', 'Nama_Sekolah']);
+    }
+    const lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      const rows = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+      const targetKab = kabClean.toLowerCase();
+      const targetSek = sekClean.toLowerCase();
+      const exists = rows.some(r =>
+        normalizeKabKotaName(r[0]).toLowerCase() === targetKab &&
+        String(r[1] || '').replace(/\s+/g, ' ').trim().toLowerCase() === targetSek
+      );
+      if (exists) return false;
+    }
+    sheet.appendRow([kabClean, sekClean]);
+    return true;
+  } catch (e) {
+    Logger.log('addSekolahToMasterIfMissing error: ' + e.message);
+    return false;
+  }
+}
+
+function lookupNipInfo(token, nip) {
+  const session = verifySession(token);
+  if (!session) return unauthorizedResponse();
+
+  const nipClean = String(nip || '').replace(/\D/g, '');
+  if (nipClean.length !== 18) {
+    return { status: 'success', found: false, latestProfile: null, recentRecords: [] };
+  }
+
+  try {
+    const dataSheet = getOrCreateSheet(CONFIG.SHEETS.DATA);
+    const lastRow = dataSheet.getLastRow();
+    if (lastRow <= 1) {
+      return { status: 'success', found: false, latestProfile: null, recentRecords: [] };
+    }
+
+    const readCols = Math.max(16, Math.min(dataSheet.getLastColumn(), 22));
+    const rows = dataSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
+    const sekolahMap = buildSekolahKabMap();
+    const now = new Date();
+    let latestProfile = null;
+    const recentRecords = [];
+
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (!String(r[0] || '').trim()) continue;
+      const rowNip = String(r[2] || '').replace(/\D/g, '');
+      if (rowNip !== nipClean) continue;
+
+      const d = parseDateSafe(r[1]);
+      const tglDisplay = d ? Utilities.formatDate(d, 'Asia/Jakarta', 'dd/MM/yyyy') : String(r[1] || '');
+      const daysAgo = d ? Math.max(0, Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24))) : 9999;
+      const wil = resolveWilayah(r[5], r[6], sekolahMap);
+      const statusNorm = normalizeStatusValue(r[10]);
+
+      if (!latestProfile) {
+        latestProfile = {
+          namaPemohon: String(r[3] || '').trim(),
+          nip: nipClean,
+          statusPegawai: String(r[16] || '').trim().toUpperCase(),
+          jabatan: String(r[4] || '').trim(),
+          satuanKerja: wil.satuanKerja,
+          kabKota: wil.kabKota,
+          unitKerja: String(r[6] || '').trim(),
+          noHp: String(r[7] || '').trim()
+        };
+      }
+
+      if (recentRecords.length < 8) {
+        recentRecords.push({
+          id: String(r[0] || '').trim(),
+          timestamp: tglDisplay,
+          daysAgo: daysAgo,
+          kategoriUtama: String(r[8] || '').trim(),
+          urusan: String(r[9] || '').trim(),
+          status: statusNorm,
+          noSkpp: String(r[12] || '').trim(),
+          operator: String(r[14] || '').trim()
+        });
+      }
+    }
+
+    return {
+      status: 'success',
+      found: Boolean(latestProfile),
+      latestProfile: latestProfile,
+      recentRecords: recentRecords
+    };
+  } catch (error) {
+    Logger.log('Error lookupNipInfo: ' + error.message);
+    return { status: 'error', message: 'Gagal memeriksa riwayat NIP: ' + error.message };
+  }
+}
+
 // ============================================================
 // CRUD DATA LAYANAN (16 KOLOM SHEET DATA)
 // ============================================================
@@ -1430,11 +1535,18 @@ function submitData(token, formData) {
       checklistJson
     ]);
 
+    // Simpan sekolah manual ke master SEKOLAH jika diminta operator
+    let sekolahAddedToMaster = false;
+    if (formData.saveSekolahToMaster === true && !isProv && kabSave && kabSave !== '-' && unitSave && unitSave !== '-') {
+      sekolahAddedToMaster = addSekolahToMasterIfMissing(kabSave, unitSave);
+    }
+
     // Catat Audit Trail
     const logNotes = [];
     if (statusPegawai) logNotes.push(`Status: ${statusPegawai}`);
     if (checklistArr.length > 0) logNotes.push(`Checklist: ${checklistArr.length} syarat terpenuhi`);
     if (adaKelebihan === 'Ya') logNotes.push(`Kelebihan Bayar (${statusSetorSts}${nominalKelebihan ? ' Rp ' + nominalKelebihan : ''})`);
+    if (sekolahAddedToMaster) logNotes.push(`Sekolah baru ditambahkan ke master: ${unitSave}`);
     appendAuditLogs([{
       timestamp: timestampStr,
       id: id,
@@ -1449,6 +1561,7 @@ function submitData(token, formData) {
       status: 'success',
       message: uploadWarning ? `${uploadWarning} (ID: ${id})` : `Data berhasil disimpan dengan ID: ${id}`,
       uploadWarning: uploadWarning || '',
+      sekolahAddedToMaster: sekolahAddedToMaster,
       id: id,
       receipt: {
         id: id,
