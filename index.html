@@ -3199,7 +3199,7 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label for="unitKerja">Unit Kerja</label>
+                                <label for="unitKerja">Unit Kerja / Sekolah</label>
                                 <div style="margin-bottom:8px;">
                                     <label
                                         style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
@@ -3210,9 +3210,22 @@
                                             jika pemohon adalah Pegawai Cabang Dinas/Dinas (Bukan dari Sekolah)</span>
                                     </label>
                                 </div>
-                                <select class="form-control" id="unitKerja" name="unitKerja" required>
+                                <div id="unitKerjaSearchWrap" style="margin-bottom:6px;display:none;">
+                                    <input type="search" class="form-control form-control-sm" id="unitKerjaSearch"
+                                        placeholder="🔍 Cari nama sekolah (mis. SMAN 1 / SMKN 2)..."
+                                        oninput="filterUnitKerjaOptions()" autocomplete="off" />
+                                </div>
+                                <select class="form-control" id="unitKerja" name="unitKerja" required
+                                    onchange="onUnitKerjaChange()">
                                     <option value="">-- Pilih Unit Kerja --</option>
                                 </select>
+                                <div id="unitKerjaManualGroup" style="display:none;margin-top:8px;">
+                                    <input type="text" class="form-control" id="unitKerjaManual"
+                                        placeholder="Ketik nama lengkap sekolah / unit kerja (Contoh: SMAN 21 Medan / SLB ...)" />
+                                    <small style="color:var(--text-muted);font-size:11.5px;display:block;margin-top:3px;">
+                                        Isi manual jika nama sekolah belum terdaftar pada daftar di atas.
+                                    </small>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="namaPemohon">Nama Pemohon</label>
@@ -3278,6 +3291,46 @@
                                 <input type="text" class="form-control" id="noSkpp" name="noSkpp"
                                     placeholder="Contoh: 800/1234/SKPP/2026" />
                             </div>
+                            <div class="form-group skpp-conditional" id="pensiunSampaiGroup" style="display:none;">
+                                <label for="pensiunSampaiBulan">Diberikan Pensiun / Gaji Sampai Akhir Bulan (Opsional)</label>
+                                <div style="display:flex;gap:8px;">
+                                    <select class="form-control" id="pensiunSampaiBulan" style="flex:1;">
+                                        <option value="">-- Pilih Bulan --</option>
+                                        <option value="Januari">Januari</option>
+                                        <option value="Februari">Februari</option>
+                                        <option value="Maret">Maret</option>
+                                        <option value="April">April</option>
+                                        <option value="Mei">Mei</option>
+                                        <option value="Juni">Juni</option>
+                                        <option value="Juli">Juli</option>
+                                        <option value="Agustus">Agustus</option>
+                                        <option value="September">September</option>
+                                        <option value="Oktober">Oktober</option>
+                                        <option value="November">November</option>
+                                        <option value="Desember">Desember</option>
+                                    </select>
+                                    <select class="form-control" id="pensiunSampaiTahun" style="width:110px;">
+                                        <option value="2024">2024</option>
+                                        <option value="2025">2025</option>
+                                        <option value="2026" selected>2026</option>
+                                        <option value="2027">2027</option>
+                                        <option value="2028">2028</option>
+                                        <option value="2029">2029</option>
+                                        <option value="2030">2030</option>
+                                    </select>
+                                </div>
+                                <small style="color:var(--text-muted);font-size:11.5px;display:block;margin-top:3px;">
+                                    Otomatis dicatat ke keterangan: <em>Diberikan pensiun sampai akhir bulan ...</em>
+                                </small>
+                            </div>
+                            <div class="form-group" id="ahliWarisGroup" style="display:none;">
+                                <label for="namaAhliWaris">Nama Ahli Waris (Khusus Meninggal Dunia)</label>
+                                <input type="text" class="form-control" id="namaAhliWaris"
+                                    placeholder="Contoh: Ny. Siti Rahma (Istri) / Tn. Ahmad (Anak)" />
+                                <small style="color:var(--text-muted);font-size:11.5px;display:block;margin-top:3px;">
+                                    Otomatis dicatat sebagai keterangan ahli waris pemohon yang meninggal dunia.
+                                </small>
+                            </div>
                             <!-- Indikator Kelebihan Bayar Gaji (STS / TGR) khusus layanan penghentian/SKPP -->
                             <div class="form-group full-width skpp-conditional" id="inputStsGroup"
                                 style="display:none;">
@@ -3318,9 +3371,9 @@
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label for="noHp">No. HP</label>
-                                <input type="tel" class="form-control" id="noHp" placeholder="08xxxxxxxxxx"
-                                    inputmode="tel" maxlength="16" required />
+                                <label for="noHp">No. HP (Opsional)</label>
+                                <input type="tel" class="form-control" id="noHp" placeholder="08xxxxxxxxxx (Opsional)"
+                                    inputmode="tel" maxlength="16" />
                             </div>
                             <div class="form-group">
                                 <label for="operator">Operator</label>
@@ -3338,6 +3391,11 @@
                                 <small
                                     style="color:var(--text-muted); font-size:12px; margin-top:4px; display:block;">File
                                     Gambar/PDF (Maks. 8 MB). Gambar otomatis dikompresi.</small>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="keteranganInput">Keterangan / Catatan Tambahan (Opsional)</label>
+                                <textarea class="form-control" id="keteranganInput" rows="2"
+                                    placeholder="Catatan tambahan berkas, mis. nama ahli waris, diberikan pensiun sampai akhir bulan ..., atau keterangan khusus lainnya"></textarea>
                             </div>
                         </div>
                         <div style="display:flex;gap:12px;margin-top:28px;justify-content:flex-end;">
@@ -5018,12 +5076,105 @@
             }
         }
 
+        var currentSekolahList = [];
+        var UNIT_KERJA_CUSTOM_VALUE = '__LAINNYA__';
+
+        function resetUnitKerjaManual(hideSearch) {
+            var searchWrap = document.getElementById('unitKerjaSearchWrap');
+            var searchInp = document.getElementById('unitKerjaSearch');
+            var manGroup = document.getElementById('unitKerjaManualGroup');
+            var manInp = document.getElementById('unitKerjaManual');
+            if (searchInp) searchInp.value = '';
+            if (searchWrap && hideSearch) searchWrap.style.display = 'none';
+            if (manGroup) manGroup.style.display = 'none';
+            if (manInp) {
+                manInp.value = '';
+                manInp.required = false;
+            }
+        }
+
+        function renderUnitKerjaOptions(keyword) {
+            var ukSel = document.getElementById('unitKerja');
+            if (!ukSel) return;
+            var prevVal = ukSel.value;
+            var q = String(keyword || '').trim().toLowerCase();
+            var filtered = q
+                ? currentSekolahList.filter(function (sek) { return String(sek).toLowerCase().indexOf(q) !== -1; })
+                : currentSekolahList.slice();
+
+            ukSel.innerHTML = '';
+            var defOpt = document.createElement('option');
+            defOpt.value = '';
+            if (q && filtered.length === 0) {
+                defOpt.textContent = '-- "' + keyword.trim() + '" tidak ditemukan (pilih opsi isi sendiri di bawah) --';
+            } else if (q) {
+                defOpt.textContent = '-- Pilih Sekolah (' + filtered.length + ' ditemukan) --';
+            } else if (currentSekolahList.length > 0) {
+                defOpt.textContent = '-- Pilih Unit Kerja / Sekolah (' + currentSekolahList.length + ' sekolah) --';
+            } else {
+                defOpt.textContent = '-- Belum ada daftar sekolah (pilih isi sendiri di bawah) --';
+            }
+            ukSel.appendChild(defOpt);
+
+            filtered.forEach(function (sek) {
+                var opt = document.createElement('option');
+                opt.value = sek;
+                opt.textContent = sek;
+                ukSel.appendChild(opt);
+            });
+
+            var customOpt = document.createElement('option');
+            customOpt.value = UNIT_KERJA_CUSTOM_VALUE;
+            customOpt.textContent = '+ Sekolah Tidak Terdaftar (Isi Nama Sekolah Sendiri)';
+            ukSel.appendChild(customOpt);
+
+            if (prevVal === UNIT_KERJA_CUSTOM_VALUE) {
+                ukSel.value = UNIT_KERJA_CUSTOM_VALUE;
+            } else if (prevVal && filtered.indexOf(prevVal) !== -1) {
+                ukSel.value = prevVal;
+            } else if (q && filtered.length === 1) {
+                ukSel.value = filtered[0];
+            } else {
+                ukSel.value = '';
+            }
+            onUnitKerjaChange();
+        }
+
+        function filterUnitKerjaOptions() {
+            var searchInp = document.getElementById('unitKerjaSearch');
+            renderUnitKerjaOptions(searchInp ? searchInp.value : '');
+        }
+
+        function onUnitKerjaChange() {
+            var ukSel = document.getElementById('unitKerja');
+            var manGroup = document.getElementById('unitKerjaManualGroup');
+            var manInp = document.getElementById('unitKerjaManual');
+            var searchInp = document.getElementById('unitKerjaSearch');
+            if (!ukSel || !manGroup || !manInp) return;
+
+            if (ukSel.value === UNIT_KERJA_CUSTOM_VALUE) {
+                manGroup.style.display = 'block';
+                manInp.required = true;
+                if (!manInp.value.trim() && searchInp && searchInp.value.trim()) {
+                    manInp.value = searchInp.value.trim();
+                }
+                manInp.focus();
+            } else {
+                manGroup.style.display = 'none';
+                manInp.required = false;
+                manInp.value = '';
+            }
+        }
+
         // Handle Kab/Kota change → fetch Sekolah list
         function onKabKotaChange() {
             var kkVal = document.getElementById('kabKota').value;
             var skVal = document.getElementById('satuanKerja').value;
             var ukSel = document.getElementById('unitKerja');
+            var searchWrap = document.getElementById('unitKerjaSearchWrap');
 
+            currentSekolahList = [];
+            resetUnitKerjaManual(true);
             ukSel.innerHTML = '<option value="">-- Memuat Data... --</option>';
             ukSel.disabled = true;
 
@@ -5051,25 +5202,18 @@
                 .withSuccessHandler(function (sekolahList) {
                     if (reqId !== sekolahReqSeq) return; // Abaikan respons lama jika Kab/Kota sudah berubah
                     try {
-                        ukSel.innerHTML = '<option value="">-- Pilih Unit Kerja --</option>';
                         ukSel.disabled = false;
-                        if (Array.isArray(sekolahList) && sekolahList.length > 0) {
-                            sekolahList.sort().forEach(function (sek) {
-                                var opt = document.createElement('option');
-                                opt.value = sek; opt.textContent = sek;
-                                ukSel.appendChild(opt);
-                            });
-                        } else {
-                            ukSel.innerHTML = '<option value="">-- Tidak Ada Data Sekolah (Periksa Data di Sheet SEKOLAH) --</option>';
-                        }
+                        currentSekolahList = Array.isArray(sekolahList) ? sekolahList.slice().sort() : [];
+                        if (searchWrap) searchWrap.style.display = 'block';
+                        renderUnitKerjaOptions('');
                     } catch (e) {
-                        ukSel.innerHTML = '<option value="">-- Gagal Merender Data Sekolah --</option>';
+                        ukSel.innerHTML = '<option value="">-- Gagal Merender Data Sekolah --</option><option value="' + UNIT_KERJA_CUSTOM_VALUE + '">+ Sekolah Tidak Terdaftar (Isi Nama Sekolah Sendiri)</option>';
                         ukSel.disabled = false;
                     }
                 })
                 .withFailureHandler(function (err) {
                     if (reqId !== sekolahReqSeq) return;
-                    ukSel.innerHTML = '<option value="">-- Koneksi ke Server Gagal --</option>';
+                    ukSel.innerHTML = '<option value="">-- Koneksi ke Server Gagal --</option><option value="' + UNIT_KERJA_CUSTOM_VALUE + '">+ Sekolah Tidak Terdaftar (Isi Nama Sekolah Sendiri)</option>';
                     ukSel.disabled = false;
                 })
                 .getSekolahByKabKota(SESSION.token, kkVal);
@@ -5461,6 +5605,7 @@
                 '<tr><td class="lbl">Jabatan</td><td>' + escapeHtml(item.jabatan || '-') + '</td></tr>' +
                 '<tr><td class="lbl">Unit Kerja / Wilayah</td><td>' + escapeHtml(item.unitKerja || '-') + ' · ' + escapeHtml(item.kabKota || '-') + ' (' + escapeHtml(item.satuanKerja || '-') + ')</td></tr>' +
                 '<tr><td class="lbl">Kategori &amp; Jenis Layanan</td><td><strong>' + escapeHtml(item.kategoriUtama || '-') + '</strong> — ' + escapeHtml(item.urusan || '-') + '</td></tr>' +
+                (item.keterangan ? '<tr><td class="lbl">Keterangan</td><td>' + escapeHtml(item.keterangan) + '</td></tr>' : '') +
                 '</table>' +
                 checklistHtml +
                 stsHtml +
@@ -5476,20 +5621,70 @@
         function onJenisLayananChange() {
             var urusanSel = document.getElementById('urusan');
             var selectedOpt = urusanSel.options[urusanSel.selectedIndex];
+            var urusanVal = urusanSel ? String(urusanSel.value || '') : '';
             var needSkpp = selectedOpt && selectedOpt.dataset.skpp === 'true';
+            var isMeninggal = /meninggal|tewas|wafat|janda|duda|ahli waris/i.test(urusanVal);
+
             document.getElementById('tglSkppGroup').style.display = needSkpp ? '' : 'none';
             document.getElementById('noSkppGroup').style.display = needSkpp ? '' : 'none';
+            var pensiunGroup = document.getElementById('pensiunSampaiGroup');
+            if (pensiunGroup) pensiunGroup.style.display = needSkpp ? '' : 'none';
             var stsGroup = document.getElementById('inputStsGroup');
             if (stsGroup) stsGroup.style.display = needSkpp ? '' : 'none';
+            var ahliWarisGroup = document.getElementById('ahliWarisGroup');
+            if (ahliWarisGroup) ahliWarisGroup.style.display = isMeninggal ? '' : 'none';
+
             if (!needSkpp) {
                 document.getElementById('tglSkpp').value = '';
                 document.getElementById('noSkpp').value = '';
+                if (document.getElementById('pensiunSampaiBulan')) document.getElementById('pensiunSampaiBulan').value = '';
                 if (document.getElementById('adaKelebihanBayar')) {
                     document.getElementById('adaKelebihanBayar').value = 'Tidak';
                     toggleStsFields('input');
                 }
+            } else {
+                var thnSel = document.getElementById('pensiunSampaiTahun');
+                if (thnSel && !thnSel.value) thnSel.value = String(new Date().getFullYear());
             }
-            renderSopChecklist('inputChecklistList', 'inputChecklistGroup', urusanSel.value, []);
+            if (!isMeninggal && document.getElementById('namaAhliWaris')) {
+                document.getElementById('namaAhliWaris').value = '';
+            }
+
+            var ketEl = document.getElementById('keteranganInput');
+            if (ketEl) {
+                if (isMeninggal) {
+                    ketEl.placeholder = 'Contoh: Hubungan ahli waris, tanggal meninggal, nomor surat kematian, atau catatan khusus lainnya';
+                } else if (needSkpp) {
+                    ketEl.placeholder = 'Contoh: Nomor SK Pensiun/Mutasi, instansi tujuan, atau catatan khusus SKPP lainnya';
+                } else {
+                    ketEl.placeholder = 'Catatan tambahan berkas, mis. nama ahli waris, diberikan pensiun sampai akhir bulan ..., atau keterangan khusus lainnya';
+                }
+            }
+            renderSopChecklist('inputChecklistList', 'inputChecklistGroup', urusanVal, []);
+        }
+
+        function composeInputKeterangan() {
+            var parts = [];
+            var ahliWarisGroup = document.getElementById('ahliWarisGroup');
+            var ahliWarisInp = document.getElementById('namaAhliWaris');
+            if (ahliWarisGroup && ahliWarisGroup.style.display !== 'none' && ahliWarisInp && ahliWarisInp.value.trim()) {
+                parts.push('Ahli Waris: ' + ahliWarisInp.value.trim());
+            }
+
+            var pensiunGroup = document.getElementById('pensiunSampaiGroup');
+            var pBulan = document.getElementById('pensiunSampaiBulan');
+            var pTahun = document.getElementById('pensiunSampaiTahun');
+            if (pensiunGroup && pensiunGroup.style.display !== 'none' && pBulan && pBulan.value) {
+                var thn = (pTahun && pTahun.value) ? pTahun.value : String(new Date().getFullYear());
+                parts.push('Diberikan pensiun sampai akhir bulan ' + pBulan.value + ' ' + thn);
+            }
+
+            var ketInp = document.getElementById('keteranganInput');
+            var manualKet = ketInp ? ketInp.value.trim() : '';
+            if (manualKet) {
+                parts.push(manualKet);
+            }
+            return parts.join(' | ');
         }
 
         // ============================================================
@@ -5512,14 +5707,27 @@
                 document.getElementById('nip').focus();
                 return;
             }
-            var hpDigits = String(document.getElementById('noHp').value || '').replace(/\D/g, '');
-            if (hpDigits.length < 9) {
-                showToast('No. HP tidak valid (minimal 9 digit angka).', 'error');
+
+            var hpRaw = String(document.getElementById('noHp').value || '').trim();
+            var hpDigits = hpRaw.replace(/\D/g, '');
+            if (hpRaw && hpDigits.length < 9) {
+                showToast('No. HP tidak valid (minimal 9 digit angka, atau kosongkan karena opsional).', 'error');
                 document.getElementById('noHp').focus();
                 return;
             }
-            if (!ukSel || !ukSel.value) {
-                showToast('Unit Kerja / Asal Sekolah wajib dipilih.', 'error');
+
+            var finalUnitKerja = ukSel ? String(ukSel.value || '').trim() : '';
+            if (finalUnitKerja === UNIT_KERJA_CUSTOM_VALUE) {
+                var manInp = document.getElementById('unitKerjaManual');
+                finalUnitKerja = manInp ? manInp.value.trim() : '';
+                if (!finalUnitKerja) {
+                    showToast('Silakan ketik nama sekolah / unit kerja secara manual.', 'error');
+                    if (manInp) manInp.focus();
+                    return;
+                }
+            }
+            if (!finalUnitKerja) {
+                showToast('Unit Kerja / Asal Sekolah wajib dipilih atau diisi.', 'error');
                 return;
             }
 
@@ -5530,13 +5738,14 @@
                 nip: nipDigits,
                 statusPegawai: document.getElementById('statusPegawai') ? document.getElementById('statusPegawai').value : '',
                 jabatan: document.getElementById('jabatan').value.trim(),
-                unitKerja: ukSel.value,
+                unitKerja: finalUnitKerja,
                 kategoriUtama: document.getElementById('kategoriUtama').value,
                 jenisLayanan: form.urusan.value,
                 urusan: form.urusan.value,
                 tglSkpp: document.getElementById('tglSkpp').value,
                 noSkpp: document.getElementById('noSkpp').value.trim(),
-                noHp: document.getElementById('noHp').value.trim(),
+                noHp: hpRaw,
+                keterangan: composeInputKeterangan(),
                 adaKelebihanBayar: document.getElementById('adaKelebihanBayar') ? document.getElementById('adaKelebihanBayar').value : 'Tidak',
                 nominalKelebihanBayar: document.getElementById('nominalKelebihanBayar') ? document.getElementById('nominalKelebihanBayar').value.trim() : '',
                 nomorSts: document.getElementById('nomorSts') ? document.getElementById('nomorSts').value.trim() : '',
@@ -5652,6 +5861,8 @@
 
         function resetForm() {
             document.getElementById('inputForm').reset();
+            currentSekolahList = [];
+            resetUnitKerjaManual(true);
             var kkSel = document.getElementById('kabKota');
             var kkGroup = document.getElementById('kabKotaGroup');
             if (kkGroup) kkGroup.style.display = '';
@@ -5664,6 +5875,10 @@
                 ukSel.disabled = false;
                 ukSel.innerHTML = '<option value="">-- Pilih Unit Kerja --</option>';
             }
+            if (document.getElementById('pensiunSampaiBulan')) document.getElementById('pensiunSampaiBulan').value = '';
+            if (document.getElementById('pensiunSampaiTahun')) document.getElementById('pensiunSampaiTahun').value = String(new Date().getFullYear());
+            if (document.getElementById('namaAhliWaris')) document.getElementById('namaAhliWaris').value = '';
+            if (document.getElementById('keteranganInput')) document.getElementById('keteranganInput').value = '';
             if (document.getElementById('adaKelebihanBayar')) {
                 document.getElementById('adaKelebihanBayar').value = 'Tidak';
                 toggleStsFields('input');

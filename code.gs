@@ -1327,7 +1327,7 @@ function submitData(token, formData) {
 
   if (!namaPemohon) return { status: 'error', message: 'Nama pemohon wajib diisi.' };
   if (nipClean.length !== 18) return { status: 'error', message: 'NIP harus terdiri dari 18 digit angka.' };
-  if (hpClean.replace(/\D/g, '').length < 9) return { status: 'error', message: 'No. HP tidak valid (minimal 9 digit angka).' };
+  if (hpClean && hpClean.replace(/\D/g, '').length < 9) return { status: 'error', message: 'No. HP tidak valid (minimal 9 digit angka).' };
   if (!kategoriUtama || !jenisLayanan) return { status: 'error', message: 'Kategori dan jenis layanan wajib dipilih.' };
 
   const lock = LockService.getScriptLock();
@@ -1463,6 +1463,7 @@ function submitData(token, formData) {
         kategoriUtama: kategoriUtama,
         urusan: jenisLayanan,
         status: 'Menunggu Verifikasi',
+        keterangan: stripDokumenUrl(formData.keterangan || ''),
         adaKelebihanBayar: adaKelebihan,
         nominalKelebihanBayar: nominalKelebihan,
         nomorSts: nomorSts,
