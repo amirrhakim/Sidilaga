@@ -2499,7 +2499,9 @@ function getMonthlyRecapData(token) {
 
     rows.forEach(r => {
       if (!String(r[0] || '').trim()) return;
-      const d = parseDateSafe(r[1]);
+      const inputD = parseDateSafe(r[1]);
+      const tglSkppD = parseDateSafe(r[11]);
+      const d = tglSkppD || inputD;
       if (!d) return;
 
       const monthKey = Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM');
@@ -2523,13 +2525,13 @@ function getMonthlyRecapData(token) {
       if (normalizeStatusValue(r[10]) === 'Selesai') m.selesai++;
 
       const wil = resolveWilayah(r[5], r[6], sekolahMap);
-      const tglSkppD = parseDateSafe(r[11]);
       m.entries.push({
-        id: String(r[0] || '').trim(), timestamp: Utilities.formatDate(d, 'Asia/Jakarta', 'dd/MM/yyyy'),
+        id: String(r[0] || '').trim(),
+        timestamp: inputD ? Utilities.formatDate(inputD, 'Asia/Jakarta', 'dd/MM/yyyy') : '',
         nip: r[2], namaPemohon: r[3], kabKota: wil.kabKota,
         satuanKerja: wil.satuanKerja, unitKerja: r[6],
         kategoriUtama: kat, urusan: r[9], status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
-        tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'yyyy-MM-dd') : (r[11] || ''),
+        tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'yyyy-MM-dd') : String(r[11] || '').trim(),
         noSkpp: r[12] || '',
         operator: r[14]
       });

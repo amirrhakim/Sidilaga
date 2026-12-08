@@ -3643,6 +3643,13 @@
                         <p>Rangkuman data layanan penggajian ASN per bulan &amp; laporan tahunan (Januari s/d Desember)</p>
                     </div>
                     <div class="header-actions">
+                        <select class="form-control form-control-sm" id="rekapDateBasis"
+                            onchange="onRekapDateBasisChange()" style="width:auto;min-width:215px;"
+                            title="Pilih dasar pengelompokan bulan pada rekapitulasi">
+                            <option value="skpp_fallback" selected>Basis: Tanggal SKPP (Utama)</option>
+                            <option value="skpp_only">Basis: Khusus Tanggal SKPP Saja</option>
+                            <option value="input">Basis: Tanggal Input</option>
+                        </select>
                         <select class="form-control form-control-sm" id="rekapFilterTahun"
                             onchange="onRekapTahunChange()" style="width:auto;min-width:115px;">
                             <option value="">Semua Tahun</option>
@@ -4501,6 +4508,7 @@
             allData = [];
             filteredData = [];
             monthlyRecapData = [];
+            rawRecapEntries = [];
             allUsers = [];
             lastDashboardStats = null;
             parsedImportRows = [];
@@ -7255,7 +7263,145 @@
         // REKAP BULANAN & TAHUNAN — Monthly & Annual Summary
         // ============================================================
         var monthlyRecapData = [];
+        var rawRecapEntries = [];
         var rekapFilterInitialized = false;
+
+        function getRekapDateBasis() {
+            var el = document.getElementById('rekapDateBasis');
+            return (el && el.value) ? el.value : 'skpp_fallback';
+        }
+
+        function getRekapDateBasisLabel(basis) {
+            var b = basis || getRekapDateBasis();
+            if (b === 'skpp_only') return 'Khusus Tanggal SKPP';
+            if (b === 'input') return 'Tanggal Input';
+            return 'Tanggal SKPP (non-SKPP ikut Tgl Input)';
+        }
+
+        function parseFlexibleDateParts(raw) {
+            var s = String(raw || '').trim();
+            if (!s || s === '-') return null;
+            var yyyy = 0, mm = 0, dd = 0;
+
+            // Format YYYY-MM-DD (opsional jam)
+            var mIso = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+            if (mIso) {
+                yyyy = parseInt(mIso[1], 10);
+                mm = parseInt(mIso[2], 10);
+                dd = parseInt(mIso[3], 10);
+            } else {
+                // Format DD/MM/YYYY atau DD-MM-YYYY
+                var mId = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+                if (mId) {
+                    dd = parseInt(mId[1], 10);
+                    mm = parseInt(mId[2], 10);
+                    yyyy = parseInt(mId[3], 10);
+                } else {
+                    // Format teks Indonesia, mis. "15 November 2026" / "15 Nov 2026"
+                    var mTxt = s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+                    if (mTxt) {
+                        dd = parseInt(mTxt[1], 10);
+                        yyyy = parseInt(mTxt[3], 10);
+                        var monLow = mTxt[2].toLowerCase();
+                        var mapBulan = {
+                            jan: 1, januari: 1, feb: 2, februari: 2, mar: 3, maret: 3,
+                            apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6,
+                            jul: 7, juli: 7, agu: 8, ags: 8, aug: 8, agustus: 8,
+                            sep: 9, sept: 9, september: 9, okt: 10, oct: 10, oktober: 10,
+                            nov: 11, november: 11, des: 12, dec: 12, desember: 12
+                        };
+                        mm = mapBulan[monLow] || 0;
+                    }
+                }
+            }
+
+            if (yyyy < 1990 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+            var mmStr = (mm < 10 ? '0' : '') + mm;
+            var ddStr = (dd < 10 ? '0' : '') + dd;
+            return {
+                year: String(yyyy),
+                month: mm,
+                day: dd,
+                monthKey: yyyy + '-' + mmStr,
+                label: NAMA_BULAN_ID[mm - 1] + ' ' + yyyy,
+                display: ddStr + '/' + mmStr + '/' + yyyy,
+                sortKey: String(yyyy) + mmStr + ddStr
+            };
+        }
+
+        function rebuildMonthlyRecapBuckets(basis) {
+            var activeBasis = basis || getRekapDateBasis();
+            var byMonth = {};
+
+            rawRecapEntries.forEach(function (orig) {
+                var skppParts = parseFlexibleDateParts(orig.tglSkpp);
+                var inputParts = parseFlexibleDateParts(orig.timestamp);
+                var chosen = null;
+                var fromSkpp = false;
+
+                if (activeBasis === 'skpp_only') {
+                    if (!skppParts) return;
+                    chosen = skppParts;
+                    fromSkpp = true;
+                } else if (activeBasis === 'input') {
+                    chosen = inputParts || skppParts;
+                    fromSkpp = false;
+                } else {
+                    // Default: skpp_fallback (Utamakan Tanggal SKPP, non-SKPP pakai Tanggal Input)
+                    if (skppParts) {
+                        chosen = skppParts;
+                        fromSkpp = true;
+                    } else {
+                        chosen = inputParts;
+                        fromSkpp = false;
+                    }
+                }
+
+                if (!chosen) return;
+
+                if (!byMonth[chosen.monthKey]) {
+                    byMonth[chosen.monthKey] = {
+                        bulan: chosen.monthKey,
+                        label: chosen.label,
+                        total: 0,
+                        skpp: 0,
+                        perubahan: 0,
+                        kekurangan: 0,
+                        administrasi: 0,
+                        selesai: 0,
+                        entries: []
+                    };
+                }
+
+                var m = byMonth[chosen.monthKey];
+                m.total++;
+                var kat = String(orig.kategoriUtama || '').trim();
+                if (kat === 'Penghentian Gaji & SKPP') m.skpp++;
+                else if (kat === 'Perubahan Data Gaji') m.perubahan++;
+                else if (kat === 'Kekurangan & Gaji Susulan') m.kekurangan++;
+                else if (kat === 'Administrasi Gaji') m.administrasi++;
+                var stNorm = String(orig.status || '').trim().toLowerCase();
+                if (stNorm === 'selesai' || stNorm === 'diterima') m.selesai++;
+
+                var cloned = Object.assign({}, orig, {
+                    _basisDateDisplay: chosen.display,
+                    _basisSortKey: chosen.sortKey,
+                    _tglSkppDisplay: skppParts ? skppParts.display : '-',
+                    _isFromSkpp: fromSkpp
+                });
+                m.entries.push(cloned);
+            });
+
+            monthlyRecapData = Object.values(byMonth).sort(function (a, b) {
+                return b.bulan.localeCompare(a.bulan);
+            });
+        }
+
+        function onRekapDateBasisChange() {
+            rebuildMonthlyRecapBuckets(getRekapDateBasis());
+            populateRekapFilters();
+            renderMonthlyRecap();
+        }
 
         function loadMonthlyRecap() {
             showLoading();
@@ -7267,7 +7413,15 @@
                         showToast(data.message, 'error');
                         return;
                     }
-                    monthlyRecapData = Array.isArray(data) ? data : [];
+                    var serverMonths = Array.isArray(data) ? data : [];
+                    var flattened = [];
+                    serverMonths.forEach(function (m) {
+                        if (m && Array.isArray(m.entries)) {
+                            m.entries.forEach(function (e) { flattened.push(e); });
+                        }
+                    });
+                    rawRecapEntries = flattened;
+                    rebuildMonthlyRecapBuckets(getRekapDateBasis());
                     populateRekapFilters();
                     renderMonthlyRecap();
                 })
@@ -7413,9 +7567,11 @@
                 var persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
                 var entries = src && Array.isArray(src.entries) ? src.entries.slice() : [];
 
-                // Urutkan kronologis di dalam bulan
+                // Urutkan kronologis di dalam bulan sesuai basis tanggal aktif
                 entries.sort(function (a, b) {
-                    return parseDisplayDateSortKey(a.timestamp).localeCompare(parseDisplayDateSortKey(b.timestamp));
+                    var ka = a._basisSortKey || parseDisplayDateSortKey(a.timestamp);
+                    var kb = b._basisSortKey || parseDisplayDateSortKey(b.timestamp);
+                    return ka.localeCompare(kb);
                 });
 
                 if (total > 0) totals.bulanAktif++;
@@ -7521,7 +7677,7 @@
             html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">';
             html += '<div>';
             html += '<h3 style="font-size:16px;font-weight:700;color:var(--accent-blue);margin:0 0 4px 0;">📊 Rekapitulasi Tahunan ' + escapeHtml(annual.tahun) + ' (Januari s/d Desember)</h3>';
-            html += '<p style="font-size:12.5px;color:var(--text-muted);margin:0;">Total <strong>' + annual.totals.total + '</strong> layanan · Selesai: <strong style="color:var(--accent-green);">' + annual.totals.selesai + ' (' + annual.totals.persenSelesai + '%)</strong> · ' + annual.totals.bulanAktif + ' dari 12 bulan terisi</p>';
+            html += '<p style="font-size:12.5px;color:var(--text-muted);margin:0;">Total <strong>' + annual.totals.total + '</strong> layanan · Selesai: <strong style="color:var(--accent-green);">' + annual.totals.selesai + ' (' + annual.totals.persenSelesai + '%)</strong> · ' + annual.totals.bulanAktif + ' dari 12 bulan terisi · Basis: <strong>' + escapeHtml(getRekapDateBasisLabel()) + '</strong></p>';
             html += '</div>';
             html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
             html += '<button class="btn btn-success btn-sm" onclick="exportAnnualExcel(\'' + escapeHtml(annual.tahun) + '\')">';
@@ -7622,7 +7778,7 @@
                 // Detail table (collapsible)
                 html += '<div id="rekap-detail-' + escapeHtml(month.bulan) + '" style="display:' + (expandDefault ? 'block' : 'none') + ';margin-top:16px;overflow-x:auto;">';
                 html += '<table class="data-table" style="margin:0;">';
-                html += '<thead><tr><th>No</th><th>Nama Pemohon</th><th>NIP</th><th>Kab/Kota</th><th>Satuan Kerja</th><th>Layanan</th><th>No. SKPP</th><th>Status</th><th>Operator</th><th>Tanggal</th></tr></thead>';
+                html += '<thead><tr><th>No</th><th>Nama Pemohon</th><th>NIP</th><th>Kab/Kota</th><th>Satuan Kerja</th><th>Layanan</th><th>Tgl SKPP</th><th>No. SKPP</th><th>Status</th><th>Operator</th><th>Tgl Input</th></tr></thead>';
                 html += '<tbody>';
                 month.entries.forEach(function (e, i) {
                     html += '<tr>';
@@ -7632,10 +7788,11 @@
                     html += '<td>' + escapeHtml(e.kabKota) + '</td>';
                     html += '<td>' + escapeHtml(e.satuanKerja) + '</td>';
                     html += '<td><span class="urusan-badge ' + getUrusanBadgeClass(e.urusan) + '">' + escapeHtml(e.urusan) + '</span></td>';
+                    html += '<td style="font-family:monospace;font-size:11px;font-weight:600;color:var(--accent-blue);">' + escapeHtml(e._tglSkppDisplay || e.tglSkpp || '-') + '</td>';
                     html += '<td style="font-family:monospace;font-size:11px;color:var(--accent-green);font-weight:600;">' + escapeHtml(e.noSkpp || '-') + '</td>';
                     html += '<td>' + getStatusBadge(e.status) + '</td>';
                     html += '<td>' + escapeHtml(e.operator) + '</td>';
-                    html += '<td>' + escapeHtml(e.timestamp) + '</td>';
+                    html += '<td>' + escapeHtml(e.timestamp || '-') + '</td>';
                     html += '</tr>';
                 });
                 html += '</tbody></table></div>';
@@ -7734,7 +7891,7 @@
             var s1Aoa = [
                 ['REKAPITULASI LAYANAN PENGGAJIAN TAHUNAN — SIDILAGA'],
                 ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA'],
-                ['PERIODE: JANUARI S/D DESEMBER ' + annual.tahun + ' (PER ' + tglBaUpper + ')'],
+                ['PERIODE: JANUARI S/D DESEMBER ' + annual.tahun + ' · BASIS: ' + getRekapDateBasisLabel().toUpperCase() + ' (PER ' + tglBaUpper + ')'],
                 [''],
                 ['NO', 'BULAN', 'TOTAL BERKAS', 'PENGHENTIAN & SKPP', 'PERUBAHAN DATA GAJI', 'KEKURANGAN & SUSULAN', 'ADMINISTRASI GAJI', 'SELESAI', 'BELUM SELESAI', 'CAPAIAN (%)']
             ];
@@ -7952,7 +8109,7 @@
 
             html += '<div class="doc-title">';
             html += '<h3>LAPORAN REKAPITULASI LAYANAN PENGGAJIAN TAHUNAN (SIDILAGA)</h3>';
-            html += '<p>Periode: <strong>Januari s/d Desember ' + escapeHtml(annual.tahun) + '</strong> &nbsp;|&nbsp; Per ' + escapeHtml(tglBaUpper) + '</p>';
+            html += '<p>Periode: <strong>Januari s/d Desember ' + escapeHtml(annual.tahun) + '</strong> &nbsp;|&nbsp; Basis: <strong>' + escapeHtml(getRekapDateBasisLabel()) + '</strong> &nbsp;|&nbsp; Per ' + escapeHtml(tglBaUpper) + '</p>';
             html += '</div>';
 
             html += '<div class="summary">';
@@ -8136,7 +8293,7 @@
             html += '</div>';
             html += '<div class="doc-title">';
             html += '<h3>LAPORAN REKAPITULASI LAYANAN GAJI (SIDILAGA)</h3>';
-            html += '<p>Periode: <strong>' + escapeHtml(month.label) + '</strong></p>';
+            html += '<p>Periode: <strong>' + escapeHtml(month.label) + '</strong> &nbsp;|&nbsp; Basis: <strong>' + escapeHtml(getRekapDateBasisLabel()) + '</strong></p>';
             html += '</div>';
             html += '<div class="summary">';
             html += '<div><strong>Total:</strong> ' + month.total + '</div>';
@@ -8146,11 +8303,11 @@
             html += '<div><strong>Administrasi Gaji:</strong> ' + (month.administrasi || 0) + '</div>';
             html += '<div><strong>Selesai:</strong> ' + (month.selesai || 0) + '</div>';
             html += '</div>';
-            html += '<table><thead><tr><th>No</th><th>Nama Pemohon</th><th>NIP</th><th>Kab/Kota</th><th>Satuan Kerja</th><th>Unit Kerja</th><th>Layanan</th><th>No. SKPP</th><th>Status</th><th>Tanggal</th></tr></thead><tbody>';
+            html += '<table><thead><tr><th>No</th><th>Nama Pemohon</th><th>NIP</th><th>Kab/Kota</th><th>Satuan Kerja</th><th>Unit Kerja</th><th>Layanan</th><th>Tgl SKPP</th><th>No. SKPP</th><th>Status</th><th>Tgl Input</th></tr></thead><tbody>';
             month.entries.forEach(function (e, i) {
                 html += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(e.namaPemohon) + '</td><td>' + escapeHtml(e.nip) + '</td>';
                 html += '<td>' + escapeHtml(e.kabKota) + '</td><td>' + escapeHtml(e.satuanKerja) + '</td><td>' + escapeHtml(e.unitKerja) + '</td>';
-                html += '<td>' + escapeHtml(e.urusan) + '</td><td>' + escapeHtml(e.noSkpp || '-') + '</td><td>' + escapeHtml(e.status || '-') + '</td><td>' + escapeHtml(e.timestamp) + '</td></tr>';
+                html += '<td>' + escapeHtml(e.urusan) + '</td><td>' + escapeHtml(e._tglSkppDisplay || e.tglSkpp || '-') + '</td><td>' + escapeHtml(e.noSkpp || '-') + '</td><td>' + escapeHtml(e.status || '-') + '</td><td>' + escapeHtml(e.timestamp || '-') + '</td></tr>';
             });
             html += '</tbody></table>';
             html += buildOfficialSignatureHtml(tglBaUpper);
