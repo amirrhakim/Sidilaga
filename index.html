@@ -8386,9 +8386,90 @@
             ws2['!merges'] = merges2;
             ws2['!cols'] = widths([{ wch: 5 }, { wch: 34 }]);
 
+            // ---------- Sheet 3: Rincian Nama Pegawai per Kategori & Jenis Layanan ----------
+            var cols3 = 13;
+            var aoa3 = titleRows('RINCIAN NAMA PEMOHON PER KATEGORI & JENIS LAYANAN — SIDILAGA');
+            var merges3 = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: cols3 - 1 } }; });
+            aoa3.push(['NO', 'NAMA PEMOHON', 'NIP', 'KAB/KOTA', 'SATUAN KERJA', 'UNIT KERJA / SEKOLAH', 'PERIODE REKAP', 'TGL SKPP', 'NO. SKPP', 'TGL INPUT', 'STATUS', 'OPERATOR', 'ID REGISTRASI']);
+
+            var entryMap = {};
+            (ctx.entries || []).forEach(function (e) {
+                var k = (String(e.kategoriUtama || '').trim() || 'Lainnya') + '||' + (String(e.urusan || '').trim() || 'Lainnya');
+                if (!entryMap[k]) entryMap[k] = [];
+                entryMap[k].push(e);
+            });
+
+            function periodeRekapLabel(e) {
+                var sk = String((e && e._basisSortKey) || '');
+                if (sk.length >= 6) {
+                    var mi = parseInt(sk.slice(4, 6), 10) - 1;
+                    if (mi >= 0 && mi < 12) return NAMA_BULAN_ID[mi] + ' ' + sk.slice(0, 4);
+                }
+                return '';
+            }
+
+            var nipRows = [];
+            var grandCount = 0;
+            bd.groups.forEach(function (g) {
+                if (g.subtotal.total === 0) return;
+                var rCat = aoa3.length;
+                aoa3.push(['KATEGORI: ' + g.kategori.toUpperCase() + ' (' + g.subtotal.total + ' berkas · selesai ' + g.subtotal.selesai + ' · belum ' + g.subtotal.belum + ')']);
+                merges3.push({ s: { r: rCat, c: 0 }, e: { r: rCat, c: cols3 - 1 } });
+
+                g.services.forEach(function (s) {
+                    var list = entryMap[g.kategori + '||' + s.layanan] || [];
+                    if (list.length === 0) return;
+                    list.sort(function (a, b) {
+                        var ka = String(a._basisSortKey || '');
+                        var kb = String(b._basisSortKey || '');
+                        if (ka !== kb) return ka.localeCompare(kb);
+                        return String(a.namaPemohon || '').localeCompare(String(b.namaPemohon || ''));
+                    });
+                    var rSvc = aoa3.length;
+                    aoa3.push(['Jenis Layanan: ' + s.layanan + ' (' + list.length + ' berkas · selesai ' + s.selesai + ' · belum ' + s.belum + ')']);
+                    merges3.push({ s: { r: rSvc, c: 0 }, e: { r: rSvc, c: cols3 - 1 } });
+
+                    list.forEach(function (e, i) {
+                        nipRows.push(aoa3.length);
+                        aoa3.push([
+                            i + 1,
+                            String(e.namaPemohon || ''),
+                            String(e.nip || ''),
+                            String(e.kabKota || ''),
+                            String(e.satuanKerja || ''),
+                            String(e.unitKerja || ''),
+                            periodeRekapLabel(e),
+                            String(e._tglSkppDisplay && e._tglSkppDisplay !== '-' ? e._tglSkppDisplay : ''),
+                            String(e.noSkpp || ''),
+                            String(e.timestamp || ''),
+                            String(e.status || ''),
+                            String(e.operator || ''),
+                            String(e.id || '')
+                        ]);
+                    });
+                    grandCount += list.length;
+                });
+            });
+            if (grandCount === 0) {
+                aoa3.push(['', 'Belum ada berkas pada periode ini']);
+            }
+            aoa3.push(['', 'TOTAL BERKAS: ' + grandCount]);
+            appendExcelBeritaAcaraSignature(aoa3, merges3, cols3, ctx.tglBaUpper);
+            var ws3 = XLSX.utils.aoa_to_sheet(aoa3);
+            ws3['!merges'] = merges3;
+            nipRows.forEach(function (r) {
+                var ref = XLSX.utils.encode_cell({ r: r, c: 2 });
+                if (ws3[ref]) { ws3[ref].t = 's'; ws3[ref].z = '@'; }
+            });
+            ws3['!cols'] = [
+                { wch: 5 }, { wch: 30 }, { wch: 22 }, { wch: 20 }, { wch: 26 }, { wch: 32 },
+                { wch: 17 }, { wch: 12 }, { wch: 22 }, { wch: 12 }, { wch: 20 }, { wch: 22 }, { wch: 20 }
+            ];
+
             var wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws1, isYear ? 'Layanan_Jan_Des' : 'Per_Jenis_Layanan');
             XLSX.utils.book_append_sheet(wb, ws2, isYear ? 'Kategori_Jan_Des' : 'Per_Kategori');
+            XLSX.utils.book_append_sheet(wb, ws3, 'Rincian_Nama');
             XLSX.writeFile(wb, 'SIDILAGA_Rekap_Per_Layanan_' + ctx.fileKey + '.xlsx');
             showToast('Excel Rekap Per Kategori & Jenis Layanan (' + ctx.periodLabel + ') berhasil diunduh.', 'success');
         }
