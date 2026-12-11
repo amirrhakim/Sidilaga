@@ -7684,6 +7684,10 @@
             html += '<span class="material-icons-round">download</span> Export Excel Tahunan (.xlsx)</button>';
             html += '<button class="btn btn-primary btn-sm" onclick="printAnnualRecap(\'' + escapeHtml(annual.tahun) + '\')">';
             html += '<span class="material-icons-round">print</span> Cetak PDF Tahunan</button>';
+            html += '<button class="btn btn-success btn-sm" onclick="exportServiceRecapExcel(\'year\', \'' + escapeHtml(annual.tahun) + '\')" title="Rekap per kategori & jenis layanan, Januari s/d Desember">';
+            html += '<span class="material-icons-round">table_chart</span> Excel Per Layanan Tahunan</button>';
+            html += '<button class="btn btn-primary btn-sm" onclick="printServiceRecap(\'year\', \'' + escapeHtml(annual.tahun) + '\')" title="Rekap per kategori & jenis layanan, Januari s/d Desember">';
+            html += '<span class="material-icons-round">print</span> PDF Per Layanan Tahunan</button>';
             html += '</div></div>';
 
             html += '<div class="table-container"><table class="data-table" style="min-width:820px;font-size:12px;">';
@@ -7757,6 +7761,10 @@
                 html += '<span class="material-icons-round">download</span> Export Excel (.xlsx)</button>';
                 html += '<button class="btn btn-primary btn-sm" onclick="printMonthRecap(\'' + escapeHtml(month.bulan) + '\')">';
                 html += '<span class="material-icons-round">print</span> Cetak PDF</button>';
+                html += '<button class="btn btn-success btn-sm" onclick="exportServiceRecapExcel(\'month\', \'' + escapeHtml(month.bulan) + '\')" title="Rekap per kategori & jenis layanan bulan ini">';
+                html += '<span class="material-icons-round">table_chart</span> Excel Per Layanan</button>';
+                html += '<button class="btn btn-primary btn-sm" onclick="printServiceRecap(\'month\', \'' + escapeHtml(month.bulan) + '\')" title="Rekap per kategori & jenis layanan bulan ini">';
+                html += '<span class="material-icons-round">print</span> PDF Per Layanan</button>';
                 html += '</div></div>';
 
                 // Summary badges
@@ -8204,6 +8212,247 @@
 
             html += '</body></html>';
             printHtmlDocument(html, 'SIDILAGA_Rekap_Tahunan_' + annual.tahun);
+        }
+
+        // ============================================================
+        // REKAP PER KATEGORI & JENIS LAYANAN (BULANAN & TAHUNAN)
+        // ============================================================
+        function pctOf(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
+
+        function isEntrySelesai(e) {
+            var st = String((e && e.status) || '').trim().toLowerCase();
+            return st === 'selesai' || st === 'diterima';
+        }
+
+        function monthIndexOfEntry(e) {
+            var key = String((e && e._basisSortKey) || '');
+            if (key.length >= 6) {
+                var mi = parseInt(key.slice(4, 6), 10) - 1;
+                if (mi >= 0 && mi < 12) return mi;
+            }
+            var p = parseFlexibleDateParts(e && e.timestamp);
+            return p ? (p.month - 1) : -1;
+        }
+
+        function newCounter() {
+            return { counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], total: 0, selesai: 0, belum: 0 };
+        }
+
+        function addCounter(target, src) {
+            for (var i = 0; i < 12; i++) target.counts[i] += src.counts[i];
+            target.total += src.total;
+            target.selesai += src.selesai;
+            target.belum += src.belum;
+        }
+
+        function buildServiceBreakdown(entries) {
+            var groupsMap = {};
+            var groupOrder = [];
+
+            function ensureService(kat, nama) {
+                if (!groupsMap[kat]) {
+                    groupsMap[kat] = { kategori: kat, servicesMap: {}, serviceOrder: [] };
+                    groupOrder.push(kat);
+                }
+                var g = groupsMap[kat];
+                if (!g.servicesMap[nama]) {
+                    var c = newCounter();
+                    c.layanan = nama;
+                    g.servicesMap[nama] = c;
+                    g.serviceOrder.push(nama);
+                }
+                return g.servicesMap[nama];
+            }
+
+            // Urutan baku dari katalog layanan (agar layanan tanpa data tetap tampil bernilai 0)
+            var katMap = window.kategoriLayananMapGlobal || {};
+            Object.keys(katMap).forEach(function (kat) {
+                var arr = Array.isArray(katMap[kat]) ? katMap[kat] : [];
+                arr.forEach(function (item) {
+                    var nama = (typeof item === 'string') ? item : (item && item.nama ? item.nama : '');
+                    if (nama) ensureService(kat, nama);
+                });
+            });
+
+            (entries || []).forEach(function (e) {
+                var kat = String(e.kategoriUtama || '').trim() || 'Lainnya';
+                var nama = String(e.urusan || '').trim() || 'Lainnya';
+                var s = ensureService(kat, nama);
+                s.total++;
+                if (isEntrySelesai(e)) s.selesai++; else s.belum++;
+                var mi = monthIndexOfEntry(e);
+                if (mi >= 0) s.counts[mi]++;
+            });
+
+            var grand = newCounter();
+            var groups = groupOrder.map(function (kat) {
+                var g = groupsMap[kat];
+                var subtotal = newCounter();
+                var services = g.serviceOrder.map(function (nm) {
+                    var s = g.servicesMap[nm];
+                    addCounter(subtotal, s);
+                    return s;
+                });
+                addCounter(grand, subtotal);
+                return { kategori: kat, services: services, subtotal: subtotal };
+            });
+            return { groups: groups, grand: grand };
+        }
+
+        function resolveServiceScope(scope, key) {
+            if (scope === 'year') {
+                var annual = buildAnnualRecap(key);
+                return {
+                    isYear: true,
+                    entries: annual.allEntries,
+                    periodLabel: 'Januari s/d Desember ' + annual.tahun,
+                    fileKey: 'Tahunan_' + annual.tahun,
+                    tglBaUpper: getBeritaAcaraDateLabel(annual.tahun)
+                };
+            }
+            var month = monthlyRecapData.find(function (m) { return m.bulan === key; });
+            if (!month) return null;
+            return {
+                isYear: false,
+                entries: month.entries,
+                periodLabel: month.label,
+                fileKey: month.bulan,
+                tglBaUpper: formatTanggalIndonesiaUpper(new Date())
+            };
+        }
+
+        function exportServiceRecapExcel(scope, key) {
+            if (typeof XLSX === 'undefined') { showToast('Pustaka Excel (SheetJS) belum termuat.', 'error'); return; }
+            var ctx = resolveServiceScope(scope, key);
+            if (!ctx) { showToast('Data periode tidak ditemukan.', 'error'); return; }
+            var isYear = ctx.isYear;
+            var bd = buildServiceBreakdown(ctx.entries);
+            var basisTxt = getRekapDateBasisLabel().toUpperCase();
+            var periodUpper = ctx.periodLabel.toUpperCase();
+
+            function tailCols(o) {
+                return [o.total, o.selesai, o.belum, pctOf(o.selesai, o.total) + '%'];
+            }
+            function dataCols(o) {
+                return (isYear ? o.counts : []).concat(tailCols(o));
+            }
+            function headerTail() {
+                return (isYear ? NAMA_BULAN_SHORT.map(function (b) { return b.toUpperCase(); }) : []).concat(['TOTAL', 'SELESAI', 'BELUM SELESAI', 'CAPAIAN (%)']);
+            }
+            function widths(prefix) {
+                var w = prefix.slice();
+                if (isYear) for (var i = 0; i < 12; i++) w.push({ wch: 6 });
+                return w.concat([{ wch: 10 }, { wch: 10 }, { wch: 15 }, { wch: 13 }]);
+            }
+            function titleRows(title) {
+                return [
+                    [title],
+                    ['DINAS PENDIDIKAN PROVINSI SUMATERA UTARA'],
+                    ['PERIODE: ' + periodUpper + ' · BASIS: ' + basisTxt + ' (PER ' + ctx.tglBaUpper + ')'],
+                    ['']
+                ];
+            }
+
+            // ---------- Sheet 1: Per Jenis Layanan (dikelompokkan per kategori) ----------
+            var cols1 = 3 + (isYear ? 12 : 0) + 4;
+            var aoa1 = titleRows('REKAPITULASI LAYANAN PENGGAJIAN PER KATEGORI & JENIS LAYANAN — SIDILAGA');
+            var merges1 = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: cols1 - 1 } }; });
+            aoa1.push(['NO', 'KATEGORI LAYANAN', 'JENIS LAYANAN'].concat(headerTail()));
+            var no = 0;
+            bd.groups.forEach(function (g) {
+                g.services.forEach(function (s) {
+                    no++;
+                    aoa1.push([no, g.kategori, s.layanan].concat(dataCols(s)));
+                });
+                aoa1.push(['', 'SUBTOTAL ' + g.kategori.toUpperCase(), ''].concat(dataCols(g.subtotal)));
+            });
+            aoa1.push(['', 'TOTAL KESELURUHAN', ''].concat(dataCols(bd.grand)));
+            appendExcelBeritaAcaraSignature(aoa1, merges1, cols1, ctx.tglBaUpper);
+            var ws1 = XLSX.utils.aoa_to_sheet(aoa1);
+            ws1['!merges'] = merges1;
+            ws1['!cols'] = widths([{ wch: 5 }, { wch: 30 }, { wch: 40 }]);
+
+            // ---------- Sheet 2: Ringkasan Per Kategori ----------
+            var cols2 = 2 + (isYear ? 12 : 0) + 4;
+            var aoa2 = titleRows('REKAPITULASI LAYANAN PENGGAJIAN PER KATEGORI LAYANAN — SIDILAGA');
+            var merges2 = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: cols2 - 1 } }; });
+            aoa2.push(['NO', 'KATEGORI LAYANAN'].concat(headerTail()));
+            bd.groups.forEach(function (g, i) {
+                aoa2.push([i + 1, g.kategori].concat(dataCols(g.subtotal)));
+            });
+            aoa2.push(['', 'TOTAL KESELURUHAN'].concat(dataCols(bd.grand)));
+            appendExcelBeritaAcaraSignature(aoa2, merges2, cols2, ctx.tglBaUpper);
+            var ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+            ws2['!merges'] = merges2;
+            ws2['!cols'] = widths([{ wch: 5 }, { wch: 34 }]);
+
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws1, isYear ? 'Layanan_Jan_Des' : 'Per_Jenis_Layanan');
+            XLSX.utils.book_append_sheet(wb, ws2, isYear ? 'Kategori_Jan_Des' : 'Per_Kategori');
+            XLSX.writeFile(wb, 'SIDILAGA_Rekap_Per_Layanan_' + ctx.fileKey + '.xlsx');
+            showToast('Excel Rekap Per Kategori & Jenis Layanan (' + ctx.periodLabel + ') berhasil diunduh.', 'success');
+        }
+
+        function printServiceRecap(scope, key) {
+            var ctx = resolveServiceScope(scope, key);
+            if (!ctx) { showToast('Data periode tidak ditemukan.', 'error'); return; }
+            var isYear = ctx.isYear;
+            var bd = buildServiceBreakdown(ctx.entries);
+            var tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            function cells(o, bold) {
+                var out = '';
+                if (isYear) {
+                    o.counts.forEach(function (c) { out += '<td' + (c === 0 && !bold ? ' class="muted"' : '') + '>' + c + '</td>'; });
+                }
+                out += '<td><strong>' + o.total + '</strong></td><td>' + o.selesai + '</td><td>' + o.belum + '</td><td>' + (o.total > 0 ? pctOf(o.selesai, o.total) + '%' : '-') + '</td>';
+                return out;
+            }
+
+            var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>SIDILAGA_Rekap_Per_Layanan_' + escapeHtml(ctx.fileKey) + '</title><style>';
+            html += '@page { size: A4 ' + (isYear ? 'landscape' : 'portrait') + '; margin: 12mm 14mm; }';
+            html += '* { box-sizing: border-box; }';
+            html += 'body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; background: #fff; }';
+            html += '.kop { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; font-family: "Times New Roman", Times, serif; }';
+            html += '.kop h1 { font-size: 14px; margin: 0; letter-spacing: 0.4px; } .kop h2 { font-size: 16px; margin: 2px 0; } .kop p { font-size: 10.5px; margin: 1px 0 0; }';
+            html += '.doc-title { text-align: center; margin-bottom: 10px; font-family: "Times New Roman", Times, serif; }';
+            html += '.doc-title h3 { font-size: 13.5px; margin: 0 0 2px; text-decoration: underline; } .doc-title p { font-size: 11.5px; margin: 0; }';
+            html += 'table { width: 100%; border-collapse: collapse; font-size: ' + (isYear ? '9px' : '10.5px') + '; }';
+            html += 'th, td { border: 1px solid #444; padding: ' + (isYear ? '3.5px 4px' : '5px 7px') + '; text-align: center; }';
+            html += 'th { background: #1a237e; color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += 'td.left, th.left { text-align: left; } td.indent { padding-left: 16px; }';
+            html += 'tr { page-break-inside: avoid; }';
+            html += 'tr.cat-row td { background: #e8eaf6; font-weight: 700; color: #1a237e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += 'tr.grand-row td { background: #c5cae9; font-weight: 800; color: #1a237e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            html += '.muted { color: #999; }';
+            html += '.foot-note { margin-top: 8px; font-size: 9.5px; color: #555; display: flex; justify-content: space-between; }';
+            html += getOfficialSignatureCss();
+            html += '.ba-sign-wrap { margin-top: 14px; font-size: 10.5px; } .ba-space { height: 40px; } .ba-bottom { margin-top: 10px; }';
+            html += '</style></head><body>';
+
+            html += '<div class="kop"><img src="https://drive.google.com/thumbnail?id=1fF-AeBc8nxu4eb9IZOq84eTT9PbeYWNP&sz=w400" alt="Logo Pemprov Sumut" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;" />';
+            html += '<div style="flex:1;"><h1>PEMERINTAH PROVINSI SUMATERA UTARA</h1><h2>DINAS PENDIDIKAN</h2><p>Subbagian Keuangan — Bagian Penggajian (SIDILAGA)</p><p>Jl. Teuku Cik Ditiro No. 1-D, Medan, Sumatera Utara</p></div>';
+            html += '<img src="https://drive.google.com/thumbnail?id=160EuvOi9Oqr2n7cRck3KuumPRSqtN95m&sz=w400" alt="Logo Disdikprovsu" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;" /></div>';
+
+            html += '<div class="doc-title"><h3>LAPORAN REKAPITULASI LAYANAN PENGGAJIAN PER KATEGORI &amp; JENIS LAYANAN</h3>';
+            html += '<p>Periode: <strong>' + escapeHtml(ctx.periodLabel) + '</strong> &nbsp;|&nbsp; Basis: <strong>' + escapeHtml(getRekapDateBasisLabel()) + '</strong></p></div>';
+
+            html += '<table><thead><tr><th style="width:30px;">No</th><th class="left">Kategori / Jenis Layanan</th>';
+            if (isYear) NAMA_BULAN_SHORT.forEach(function (b) { html += '<th style="width:30px;">' + b + '</th>'; });
+            html += '<th>Total</th><th>Selesai</th><th>Belum</th><th>%</th></tr></thead><tbody>';
+
+            bd.groups.forEach(function (g) {
+                html += '<tr class="cat-row"><td></td><td class="left">' + escapeHtml(g.kategori) + '</td>' + cells(g.subtotal, true) + '</tr>';
+                g.services.forEach(function (s, i) {
+                    html += '<tr' + (s.total === 0 ? ' class="muted"' : '') + '><td>' + (i + 1) + '</td><td class="left indent">' + escapeHtml(s.layanan) + '</td>' + cells(s, false) + '</tr>';
+                });
+            });
+            html += '<tr class="grand-row"><td></td><td class="left">TOTAL KESELURUHAN</td>' + cells(bd.grand, true) + '</tr>';
+            html += '</tbody></table>';
+            html += '<div class="foot-note"><span>Sumber Data: SIDILAGA — Subbagian Keuangan Dinas Pendidikan Provinsi Sumatera Utara</span><span>Dicetak pada: ' + escapeHtml(tglCetak) + '</span></div>';
+            html += buildOfficialSignatureHtml(ctx.tglBaUpper);
+            html += '</body></html>';
+            printHtmlDocument(html, 'SIDILAGA_Rekap_Per_Layanan_' + ctx.fileKey);
         }
 
         function exportMonthExcel(bulan) {
