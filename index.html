@@ -2669,6 +2669,53 @@
             color: #9a3412;
         }
 
+        .date-id-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+            width: 100%;
+        }
+
+        .date-id-wrap .form-control {
+            padding-right: 38px;
+        }
+
+        .date-id-btn {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+
+        .date-id-btn:hover {
+            color: var(--accent-blue);
+            background: rgba(26, 35, 126, 0.08);
+        }
+
+        .date-id-btn .material-icons-round {
+            font-size: 18px;
+        }
+
+        .date-id-native {
+            position: absolute;
+            right: 6px;
+            bottom: 0;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
         .sts-panel {
             background: rgba(230, 81, 0, 0.045);
             border: 1px solid rgba(230, 81, 0, 0.22);
@@ -3340,8 +3387,18 @@
                                 </div>
                             </div>
                             <div class="form-group skpp-conditional" id="tglSkppGroup" style="display:none;">
-                                <label for="tglSkpp">Tanggal SKPP (Opsional)</label>
-                                <input type="date" class="form-control" id="tglSkpp" name="tglSkpp" />
+                                <label for="tglSkpp">Tanggal SKPP (dd/mm/yyyy — Opsional)</label>
+                                <div class="date-id-wrap">
+                                    <input type="text" class="form-control" id="tglSkpp" name="tglSkpp"
+                                        placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                                        oninput="onDateIdInput(this)" autocomplete="off" />
+                                    <button type="button" class="date-id-btn" title="Pilih tanggal dari kalender"
+                                        onclick="openDateIdPicker('tglSkpp')">
+                                        <span class="material-icons-round">calendar_today</span>
+                                    </button>
+                                    <input type="date" class="date-id-native" id="tglSkpp_picker" tabindex="-1"
+                                        onchange="syncDateFromNative('tglSkpp', this.value)" />
+                                </div>
                             </div>
                             <div class="form-group skpp-conditional" id="noSkppGroup" style="display:none;">
                                 <label for="noSkpp">Nomor SKPP (Opsional)</label>
@@ -3349,35 +3406,20 @@
                                     placeholder="Contoh: 800/1234/SKPP/2026" />
                             </div>
                             <div class="form-group skpp-conditional" id="pensiunSampaiGroup" style="display:none;">
-                                <label for="pensiunSampaiBulan">Diberikan Pensiun / Gaji Sampai Akhir Bulan (Opsional)</label>
-                                <div style="display:flex;gap:8px;">
-                                    <select class="form-control" id="pensiunSampaiBulan" style="flex:1;">
-                                        <option value="">-- Pilih Bulan --</option>
-                                        <option value="Januari">Januari</option>
-                                        <option value="Februari">Februari</option>
-                                        <option value="Maret">Maret</option>
-                                        <option value="April">April</option>
-                                        <option value="Mei">Mei</option>
-                                        <option value="Juni">Juni</option>
-                                        <option value="Juli">Juli</option>
-                                        <option value="Agustus">Agustus</option>
-                                        <option value="September">September</option>
-                                        <option value="Oktober">Oktober</option>
-                                        <option value="November">November</option>
-                                        <option value="Desember">Desember</option>
-                                    </select>
-                                    <select class="form-control" id="pensiunSampaiTahun" style="width:110px;">
-                                        <option value="2024">2024</option>
-                                        <option value="2025">2025</option>
-                                        <option value="2026" selected>2026</option>
-                                        <option value="2027">2027</option>
-                                        <option value="2028">2028</option>
-                                        <option value="2029">2029</option>
-                                        <option value="2030">2030</option>
-                                    </select>
+                                <label for="tmtPensiun">Terhitung Mulai Tanggal (TMT) Pensiun (dd/mm/yyyy — Opsional)</label>
+                                <div class="date-id-wrap">
+                                    <input type="text" class="form-control" id="tmtPensiun" name="tmtPensiun"
+                                        placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                                        oninput="onDateIdInput(this)" autocomplete="off" />
+                                    <button type="button" class="date-id-btn" title="Pilih tanggal dari kalender"
+                                        onclick="openDateIdPicker('tmtPensiun')">
+                                        <span class="material-icons-round">calendar_today</span>
+                                    </button>
+                                    <input type="date" class="date-id-native" id="tmtPensiun_picker" tabindex="-1"
+                                        onchange="syncDateFromNative('tmtPensiun', this.value)" />
                                 </div>
                                 <small style="color:var(--text-muted);font-size:11.5px;display:block;margin-top:3px;">
-                                    Otomatis dicatat ke keterangan: <em>Diberikan pensiun sampai akhir bulan ...</em>
+                                    Otomatis dicatat ke keterangan: <em>Terhitung mulai tanggal dd/mm/yyyy diberikan pensiun</em>
                                 </small>
                             </div>
                             <div class="form-group" id="ahliWarisGroup" style="display:none;">
@@ -3452,7 +3494,7 @@
                             <div class="form-group full-width">
                                 <label for="keteranganInput">Keterangan / Catatan Tambahan (Opsional)</label>
                                 <textarea class="form-control" id="keteranganInput" rows="2"
-                                    placeholder="Catatan tambahan berkas, mis. nama ahli waris, diberikan pensiun sampai akhir bulan ..., atau keterangan khusus lainnya"></textarea>
+                                    placeholder="Catatan tambahan berkas, mis. nama ahli waris, terhitung mulai tanggal dd/mm/yyyy diberikan pensiun, atau keterangan khusus lainnya"></textarea>
                             </div>
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-top:24px;padding-top:16px;border-top:1px solid var(--border-glass);">
@@ -3569,14 +3611,32 @@
                                 </select>
                             </div>
                             <div class="filter-group">
-                                <label>Dari Tanggal</label>
-                                <input type="date" class="form-control form-control-sm" id="filterDateFrom"
-                                    onchange="applyFilters()" />
+                                <label>Dari Tanggal (dd/mm/yyyy)</label>
+                                <div class="date-id-wrap">
+                                    <input type="text" class="form-control form-control-sm" id="filterDateFrom"
+                                        placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                                        oninput="onDateIdInput(this, applyFilters)" autocomplete="off" />
+                                    <button type="button" class="date-id-btn" title="Pilih dari kalender"
+                                        onclick="openDateIdPicker('filterDateFrom')">
+                                        <span class="material-icons-round">calendar_today</span>
+                                    </button>
+                                    <input type="date" class="date-id-native" id="filterDateFrom_picker" tabindex="-1"
+                                        onchange="syncDateFromNative('filterDateFrom', this.value, applyFilters)" />
+                                </div>
                             </div>
                             <div class="filter-group">
-                                <label>Sampai Tanggal</label>
-                                <input type="date" class="form-control form-control-sm" id="filterDateTo"
-                                    onchange="applyFilters()" />
+                                <label>Sampai Tanggal (dd/mm/yyyy)</label>
+                                <div class="date-id-wrap">
+                                    <input type="text" class="form-control form-control-sm" id="filterDateTo"
+                                        placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                                        oninput="onDateIdInput(this, applyFilters)" autocomplete="off" />
+                                    <button type="button" class="date-id-btn" title="Pilih dari kalender"
+                                        onclick="openDateIdPicker('filterDateTo')">
+                                        <span class="material-icons-round">calendar_today</span>
+                                    </button>
+                                    <input type="date" class="date-id-native" id="filterDateTo_picker" tabindex="-1"
+                                        onchange="syncDateFromNative('filterDateTo', this.value, applyFilters)" />
+                                </div>
                             </div>
                         </div>
                         <div class="filter-actions">
@@ -4201,8 +4261,18 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="editTglSkpp">Tanggal SKPP</label>
-                        <input type="date" class="form-control form-control-sm" id="editTglSkpp" />
+                        <label for="editTglSkpp">Tanggal SKPP (dd/mm/yyyy)</label>
+                        <div class="date-id-wrap">
+                            <input type="text" class="form-control form-control-sm" id="editTglSkpp"
+                                placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                                oninput="onDateIdInput(this)" autocomplete="off" />
+                            <button type="button" class="date-id-btn" title="Pilih dari kalender"
+                                onclick="openDateIdPicker('editTglSkpp')">
+                                <span class="material-icons-round">calendar_today</span>
+                            </button>
+                            <input type="date" class="date-id-native" id="editTglSkpp_picker" tabindex="-1"
+                                onchange="syncDateFromNative('editTglSkpp', this.value)" />
+                        </div>
                     </div>
                     <div class="form-group full-width">
                         <label for="editNoSkpp">Nomor SKPP</label>
@@ -4295,8 +4365,18 @@
             </div>
             <div class="form-grid" style="gap:12px;margin-bottom:14px;">
                 <div class="form-group">
-                    <label>Tanggal SKPP (Opsional)</label>
-                    <input type="date" class="form-control" id="upTglSkpp" />
+                    <label>Tanggal SKPP (dd/mm/yyyy — Opsional)</label>
+                    <div class="date-id-wrap">
+                        <input type="text" class="form-control" id="upTglSkpp"
+                            placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10"
+                            oninput="onDateIdInput(this)" autocomplete="off" />
+                        <button type="button" class="date-id-btn" title="Pilih dari kalender"
+                            onclick="openDateIdPicker('upTglSkpp')">
+                            <span class="material-icons-round">calendar_today</span>
+                        </button>
+                        <input type="date" class="date-id-native" id="upTglSkpp_picker" tabindex="-1"
+                            onchange="syncDateFromNative('upTglSkpp', this.value)" />
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Nomor SKPP (Opsional)</label>
@@ -4721,7 +4801,7 @@
             // Step 1: Berkas Diterima (always done)
             var s1Cls = 'done';
             var s1Icon = 'check';
-            var s1Sub = item.timestamp ? escapeHtml(String(item.timestamp).split(' ')[0]) : 'Tercatat';
+            var s1Sub = item.timestamp ? escapeHtml(formatDateToId(item.timestamp, false)) : 'Tercatat';
 
             // Step 2: Verifikasi & Proses SIMGAJI
             var s2Cls = isDone ? 'done' : (isRevisi ? 'error' : (isProses ? 'active' : 'active'));
@@ -4742,7 +4822,7 @@
                 extraBox += '<div class="track-info-box error"><span class="material-icons-round" style="font-size:18px;">error_outline</span><div><strong>Catatan Revisi / TMS:</strong> ' + escapeHtml(item.keterangan || 'Mohon hubungi Subbagian Keuangan untuk kelengkapan berkas.') + '</div></div>';
             } else if (isDone) {
                 if (item.noSkpp || item.tglSkpp) {
-                    extraBox += '<div class="track-info-box success"><span class="material-icons-round" style="font-size:18px;">assignment_turned_in</span><div><strong>SKPP Terbit:</strong> Nomor <strong>' + escapeHtml(item.noSkpp || '-') + '</strong>' + (item.tglSkpp ? ' (Tanggal: ' + escapeHtml(item.tglSkpp) + ')' : '') + '</div></div>';
+                    extraBox += '<div class="track-info-box success"><span class="material-icons-round" style="font-size:18px;">assignment_turned_in</span><div><strong>SKPP Terbit:</strong> Nomor <strong>' + escapeHtml(item.noSkpp || '-') + '</strong>' + (item.tglSkpp ? ' (Tanggal: ' + escapeHtml(formatDateToId(item.tglSkpp, false)) + ')' : '') + '</div></div>';
                 } else {
                     extraBox += '<div class="track-info-box success"><span class="material-icons-round" style="font-size:18px;">check_circle</span><div>Data telah disesuaikan di <strong>SIMGAJI Taspen</strong>. Perubahan nominal gaji/tunjangan akan berlaku pada daftar gaji periode bulan berikutnya.</div></div>';
                 }
@@ -5463,6 +5543,108 @@
         ];
         var NAMA_BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+        // ============================================================
+        // HELPER TANGGAL FORMAT INDONESIA (dd/mm/yyyy)
+        // ============================================================
+        function pad2Num(n) {
+            return (n < 10 ? '0' : '') + n;
+        }
+
+        function isValidCalendarYMD(y, m, d) {
+            if (!y || y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+            var dt = new Date(y, m - 1, d);
+            return dt.getFullYear() === y && dt.getMonth() === (m - 1) && dt.getDate() === d;
+        }
+
+        function isValidDateId(dmy) {
+            var s = String(dmy || '').trim();
+            var m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (!m) return false;
+            return isValidCalendarYMD(parseInt(m[3], 10), parseInt(m[2], 10), parseInt(m[1], 10));
+        }
+
+        function dateIdToIso(dmy) {
+            var s = String(dmy || '').trim();
+            var m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+            if (!m) return '';
+            var d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = parseInt(m[3], 10);
+            if (!isValidCalendarYMD(y, mo, d)) return '';
+            return y + '-' + pad2Num(mo) + '-' + pad2Num(d);
+        }
+
+        function isoToDateId(iso) {
+            var s = String(iso || '').trim();
+            var m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+            if (!m) return '';
+            var y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+            if (!isValidCalendarYMD(y, mo, d)) return '';
+            return pad2Num(d) + '/' + pad2Num(mo) + '/' + y;
+        }
+
+        function formatDateToId(val, keepTime) {
+            var s = String(val === undefined || val === null ? '' : val).trim();
+            if (!s || s === '-') return s === '-' ? '-' : '';
+            var timePart = '';
+            if (keepTime) {
+                var tm = s.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+                if (tm) timePart = ' ' + tm[1];
+            }
+            var mIso = s.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+            if (mIso) {
+                var y = parseInt(mIso[1], 10), mo = parseInt(mIso[2], 10), d = parseInt(mIso[3], 10);
+                if (isValidCalendarYMD(y, mo, d)) return pad2Num(d) + '/' + pad2Num(mo) + '/' + y + timePart;
+            }
+            var mDmy = s.match(/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{4})/);
+            if (mDmy) {
+                var d2 = parseInt(mDmy[1], 10), mo2 = parseInt(mDmy[2], 10), y2 = parseInt(mDmy[3], 10);
+                if (isValidCalendarYMD(y2, mo2, d2)) return pad2Num(d2) + '/' + pad2Num(mo2) + '/' + y2 + timePart;
+            }
+            return s;
+        }
+
+        function onDateIdInput(inputEl, onChangeCb) {
+            if (!inputEl) return;
+            var digits = String(inputEl.value || '').replace(/\D/g, '').slice(0, 8);
+            var formatted = digits;
+            if (digits.length > 4) {
+                formatted = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+            } else if (digits.length > 2) {
+                formatted = digits.slice(0, 2) + '/' + digits.slice(2);
+            }
+            if (inputEl.value !== formatted) inputEl.value = formatted;
+
+            if (typeof onChangeCb === 'function' && (formatted === '' || (formatted.length === 10 && isValidDateId(formatted)))) {
+                onChangeCb();
+            }
+        }
+
+        function openDateIdPicker(inputId) {
+            var txtEl = document.getElementById(inputId);
+            var pickerEl = document.getElementById(inputId + '_picker');
+            if (!pickerEl) return;
+            var iso = txtEl ? dateIdToIso(txtEl.value) : '';
+            pickerEl.value = iso;
+            try {
+                if (typeof pickerEl.showPicker === 'function') {
+                    pickerEl.showPicker();
+                } else {
+                    pickerEl.focus();
+                    pickerEl.click();
+                }
+            } catch (err) {
+                pickerEl.focus();
+                pickerEl.click();
+            }
+        }
+
+        function syncDateFromNative(inputId, isoVal, onChangeCb) {
+            var txtEl = document.getElementById(inputId);
+            if (txtEl) {
+                txtEl.value = isoVal ? isoToDateId(isoVal) : '';
+            }
+            if (typeof onChangeCb === 'function') onChangeCb();
+        }
+
         function formatTanggalIndonesiaUpper(dateObj) {
             var d = dateObj || new Date();
             return d.getDate() + ' ' + NAMA_BULAN_ID[d.getMonth()].toUpperCase() + ' ' + d.getFullYear();
@@ -5669,7 +5851,7 @@
                 '<div class="resi-head">' +
                 '<div><div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">Tanda Terima Digital Berkas Layanan</div>' +
                 '<div class="resi-id">' + escapeHtml(item.id) + '</div>' +
-                '<div style="font-size:11px;color:#475569;margin-top:4px;">Tanggal Masuk: <strong>' + escapeHtml(item.timestamp || tglCetak) + '</strong> · Status: <strong>' + escapeHtml(item.status || 'Menunggu Verifikasi') + '</strong></div>' +
+                '<div style="font-size:11px;color:#475569;margin-top:4px;">Tanggal Masuk: <strong>' + escapeHtml(formatDateToId(item.timestamp, true) || tglCetak) + '</strong> · Status: <strong>' + escapeHtml(item.status || 'Menunggu Verifikasi') + '</strong></div>' +
                 '<div style="font-size:10px;color:#64748b;margin-top:4px;">Pindai QR Code di samping atau masukkan ID Registrasi / NIP pada portal Tracking Publik SIDILAGA untuk memantau progres berkas.</div></div>' +
                 (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
                 '</div>' +
@@ -5711,14 +5893,11 @@
             if (!needSkpp) {
                 document.getElementById('tglSkpp').value = '';
                 document.getElementById('noSkpp').value = '';
-                if (document.getElementById('pensiunSampaiBulan')) document.getElementById('pensiunSampaiBulan').value = '';
+                if (document.getElementById('tmtPensiun')) document.getElementById('tmtPensiun').value = '';
                 if (document.getElementById('adaKelebihanBayar')) {
                     document.getElementById('adaKelebihanBayar').value = 'Tidak';
                     toggleStsFields('input');
                 }
-            } else {
-                var thnSel = document.getElementById('pensiunSampaiTahun');
-                if (thnSel && !thnSel.value) thnSel.value = String(new Date().getFullYear());
             }
             if (!isMeninggal && document.getElementById('namaAhliWaris')) {
                 document.getElementById('namaAhliWaris').value = '';
@@ -5731,7 +5910,7 @@
                 } else if (needSkpp) {
                     ketEl.placeholder = 'Contoh: Nomor SK Pensiun/Mutasi, instansi tujuan, atau catatan khusus SKPP lainnya';
                 } else {
-                    ketEl.placeholder = 'Catatan tambahan berkas, mis. nama ahli waris, diberikan pensiun sampai akhir bulan ..., atau keterangan khusus lainnya';
+                    ketEl.placeholder = 'Catatan tambahan berkas, mis. nama ahli waris, terhitung mulai tanggal dd/mm/yyyy diberikan pensiun, atau keterangan khusus lainnya';
                 }
             }
             renderSopChecklist('inputChecklistList', 'inputChecklistGroup', urusanVal, []);
@@ -6072,11 +6251,9 @@
             }
 
             var pensiunGroup = document.getElementById('pensiunSampaiGroup');
-            var pBulan = document.getElementById('pensiunSampaiBulan');
-            var pTahun = document.getElementById('pensiunSampaiTahun');
-            if (pensiunGroup && pensiunGroup.style.display !== 'none' && pBulan && pBulan.value) {
-                var thn = (pTahun && pTahun.value) ? pTahun.value : String(new Date().getFullYear());
-                parts.push('Diberikan pensiun sampai akhir bulan ' + pBulan.value + ' ' + thn);
+            var tmtInp = document.getElementById('tmtPensiun');
+            if (pensiunGroup && pensiunGroup.style.display !== 'none' && tmtInp && tmtInp.value.trim()) {
+                parts.push('Terhitung mulai tanggal ' + formatDateToId(tmtInp.value.trim(), false) + ' diberikan pensiun');
             }
 
             var ketInp = document.getElementById('keteranganInput');
@@ -6132,6 +6309,20 @@
                 return;
             }
 
+            var tglSkppVal = String(document.getElementById('tglSkpp').value || '').trim();
+            if (tglSkppVal && !isValidDateId(tglSkppVal)) {
+                showToast('Format Tanggal SKPP harus dd/mm/yyyy yang valid (contoh: 01/12/2026).', 'error');
+                document.getElementById('tglSkpp').focus();
+                return;
+            }
+            var tmtPensiunEl = document.getElementById('tmtPensiun');
+            var tmtPensiunVal = tmtPensiunEl ? String(tmtPensiunEl.value || '').trim() : '';
+            if (tmtPensiunVal && !isValidDateId(tmtPensiunVal)) {
+                showToast('Format Terhitung Mulai Tanggal (TMT) Pensiun harus dd/mm/yyyy yang valid (contoh: 01/12/2026).', 'error');
+                if (tmtPensiunEl) tmtPensiunEl.focus();
+                return;
+            }
+
             var saveMasterChk = document.getElementById('saveSekolahToMaster');
             var formData = {
                 kabKota: form.kabKota.value,
@@ -6145,7 +6336,7 @@
                 kategoriUtama: document.getElementById('kategoriUtama').value,
                 jenisLayanan: form.urusan.value,
                 urusan: form.urusan.value,
-                tglSkpp: document.getElementById('tglSkpp').value,
+                tglSkpp: tglSkppVal,
                 noSkpp: document.getElementById('noSkpp').value.trim(),
                 noHp: hpRaw,
                 keterangan: composeInputKeterangan(),
@@ -6360,8 +6551,7 @@
                 ukSel.disabled = false;
                 ukSel.innerHTML = '<option value="">-- Pilih Unit Kerja --</option>';
             }
-            if (document.getElementById('pensiunSampaiBulan')) document.getElementById('pensiunSampaiBulan').value = '';
-            if (document.getElementById('pensiunSampaiTahun')) document.getElementById('pensiunSampaiTahun').value = String(new Date().getFullYear());
+            if (document.getElementById('tmtPensiun')) document.getElementById('tmtPensiun').value = '';
             if (document.getElementById('namaAhliWaris')) document.getElementById('namaAhliWaris').value = '';
             if (document.getElementById('keteranganInput')) document.getElementById('keteranganInput').value = '';
             if (document.getElementById('adaKelebihanBayar')) {
@@ -6521,14 +6711,15 @@
                     var itemDate = parseTimestampDate(item.timestamp);
                     if (!itemDate) return false;
                     if (dateFrom) {
-                        var fromParts = dateFrom.split('-');
-                        var fromDate = new Date(parseInt(fromParts[0], 10), parseInt(fromParts[1], 10) - 1, parseInt(fromParts[2], 10));
-                        if (itemDate < fromDate) return false;
+                        var fromDate = parseTimestampDate(dateFrom);
+                        if (fromDate && itemDate < fromDate) return false;
                     }
                     if (dateTo) {
-                        var toParts = dateTo.split('-');
-                        var toDate = new Date(parseInt(toParts[0], 10), parseInt(toParts[1], 10) - 1, parseInt(toParts[2], 10), 23, 59, 59);
-                        if (itemDate > toDate) return false;
+                        var toDate = parseTimestampDate(dateTo);
+                        if (toDate) {
+                            toDate.setHours(23, 59, 59, 999);
+                            if (itemDate > toDate) return false;
+                        }
                     }
                 }
                 return true;
@@ -6627,7 +6818,7 @@
                 aoa.push([
                     idx + 1,
                     String(item.id || ''),
-                    String(item.timestamp || ''),
+                    String(formatDateToId(item.timestamp, true) || ''),
                     String(item.nip || ''),
                     String(item.namaPemohon || ''),
                     String(item.statusPegawai || ''),
@@ -6639,7 +6830,7 @@
                     String(item.kategoriUtama || ''),
                     String(item.urusan || ''),
                     String(item.status || ''),
-                    String(item.tglSkpp || ''),
+                    String(formatDateToId(item.tglSkpp, false) || ''),
                     String(item.noSkpp || ''),
                     String(item.adaKelebihanBayar || 'Tidak'),
                     item.adaKelebihanBayar === 'Ya' ? (item.nominalKelebihanBayar || 0) : '',
@@ -6829,7 +7020,7 @@
                     slaBadge = '<div><span class="sla-badge peringatan">⏳ ' + item.hariKerja + ' hari kerja</span></div>';
                 }
 
-                var tglSingkat = item.timestamp ? String(item.timestamp).split(' ')[0] : '-';
+                var tglSingkat = item.timestamp ? formatDateToId(item.timestamp, false) : '-';
 
                 var cbCell = showCb
                     ? '<td style="text-align:center;"><input type="checkbox" class="row-checkbox" ' + (selectedBatchIds.has(item.id) ? 'checked' : '') + ' onchange="toggleRowSelectByIdx(' + idx + ',' + start + ', this.checked)" /></td>'
@@ -6906,7 +7097,7 @@
                     ? (escapeHtml(l.statusLama) + ' &rarr; <strong>' + escapeHtml(l.statusBaru) + '</strong>')
                     : ('<strong>' + escapeHtml(l.statusBaru || '-') + '</strong>');
                 return '<div class="audit-item' + cls + '">' +
-                    '<div class="audit-top"><span class="audit-action">' + escapeHtml(l.aksi) + '</span><span class="audit-time">' + escapeHtml(l.timestamp) + '</span></div>' +
+                    '<div class="audit-top"><span class="audit-action">' + escapeHtml(l.aksi) + '</span><span class="audit-time">' + escapeHtml(formatDateToId(l.timestamp, true)) + '</span></div>' +
                     '<div class="audit-meta">' + transisi + ' · Oleh: <strong>' + escapeHtml(l.petugas || '-') + '</strong></div>' +
                     (l.catatan ? '<div class="audit-note">' + escapeHtml(l.catatan) + '</div>' : '') +
                     '</div>';
@@ -6959,12 +7150,12 @@
                 '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Unit Kerja</td><td style="padding:10px 12px;">' + escapeHtml(item.unitKerja) + '</td></tr>' +
                 '<tr style="border-bottom:1px solid var(--border-glass);background:rgba(0,0,0,0.02);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Kategori Utama</td><td style="padding:10px 12px;"><span class="urusan-badge ' + getUrusanBadgeClass(item.kategoriUtama) + '">' + escapeHtml(item.kategoriUtama || '-') + '</span></td></tr>' +
                 '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Jenis Layanan</td><td style="padding:10px 12px;">' + escapeHtml(item.urusan) + '</td></tr>' +
-                (item.noSkpp || item.tglSkpp ? '<tr style="border-bottom:1px solid var(--border-glass);background:rgba(46,125,50,0.05);"><td style="padding:10px 12px;font-weight:600;color:var(--accent-green);">Info SKPP</td><td style="padding:10px 12px;font-weight:600;">No: ' + escapeHtml(item.noSkpp || '-') + ' (Tgl: ' + escapeHtml(item.tglSkpp || '-') + ')</td></tr>' : '') +
+                (item.noSkpp || item.tglSkpp ? '<tr style="border-bottom:1px solid var(--border-glass);background:rgba(46,125,50,0.05);"><td style="padding:10px 12px;font-weight:600;color:var(--accent-green);">Info SKPP</td><td style="padding:10px 12px;font-weight:600;">No: ' + escapeHtml(item.noSkpp || '-') + ' (Tgl: ' + escapeHtml(formatDateToId(item.tglSkpp, false) || '-') + ')</td></tr>' : '') +
                 stsBlock +
                 chkBlock +
                 '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">No HP</td><td style="padding:10px 12px;">' + escapeHtml(item.noHp) + '</td></tr>' +
                 '<tr style="border-bottom:1px solid var(--border-glass);background:rgba(0,0,0,0.02);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Operator</td><td style="padding:10px 12px;">' + escapeHtml(item.operator) + '</td></tr>' +
-                '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Timestamp</td><td style="padding:10px 12px;">' + escapeHtml(item.timestamp) + '</td></tr>' +
+                '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Timestamp</td><td style="padding:10px 12px;">' + escapeHtml(formatDateToId(item.timestamp, true)) + '</td></tr>' +
                 '<tr style="border-bottom:1px solid var(--border-glass);background:rgba(0,0,0,0.02);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Dokumen</td><td style="padding:10px 12px;">' + dokLink + '</td></tr>' +
                 '<tr style="border-bottom:1px solid var(--border-glass);"><td style="padding:10px 12px;font-weight:600;color:var(--text-secondary);">Status</td><td style="padding:10px 12px;">' + getStatusBadge(item.status) + '</td></tr>' +
                 ketBlock +
@@ -7098,7 +7289,7 @@
             document.getElementById('editKategoriUtama').value = item.kategoriUtama || '';
             onEditKategoriChange(item.urusan || '');
             document.getElementById('editStatus').value = item.status || 'Menunggu Verifikasi';
-            document.getElementById('editTglSkpp').value = item.tglSkpp || '';
+            document.getElementById('editTglSkpp').value = formatDateToId(item.tglSkpp, false);
             document.getElementById('editNoSkpp').value = item.noSkpp || '';
             if (document.getElementById('editAdaKelebihanBayar')) {
                 document.getElementById('editAdaKelebihanBayar').value = item.adaKelebihanBayar === 'Ya' ? 'Ya' : 'Tidak';
@@ -7127,6 +7318,12 @@
                 document.getElementById('editNip').focus();
                 return;
             }
+            var editTglSkppVal = String(document.getElementById('editTglSkpp').value || '').trim();
+            if (editTglSkppVal && !isValidDateId(editTglSkppVal)) {
+                showToast('Format Tanggal SKPP harus dd/mm/yyyy yang valid (contoh: 01/12/2026).', 'error');
+                document.getElementById('editTglSkpp').focus();
+                return;
+            }
             var payload = {
                 namaPemohon: document.getElementById('editNamaPemohon').value.trim(),
                 nip: nipDigits,
@@ -7139,7 +7336,7 @@
                 kategoriUtama: document.getElementById('editKategoriUtama').value,
                 jenisLayanan: document.getElementById('editJenisLayanan').value,
                 status: document.getElementById('editStatus').value,
-                tglSkpp: document.getElementById('editTglSkpp').value,
+                tglSkpp: editTglSkppVal,
                 noSkpp: document.getElementById('editNoSkpp').value.trim(),
                 adaKelebihanBayar: document.getElementById('editAdaKelebihanBayar') ? document.getElementById('editAdaKelebihanBayar').value : 'Tidak',
                 nominalKelebihanBayar: document.getElementById('editNominalKelebihanBayar') ? document.getElementById('editNominalKelebihanBayar').value.trim() : '',
@@ -7175,7 +7372,7 @@
             pendingUpdateId = item.id;
             document.getElementById('upStatusDataId').textContent = item.id + ' — ' + item.namaPemohon;
             document.getElementById('upStatusSelect').value = item.status || 'Menunggu Verifikasi';
-            document.getElementById('upTglSkpp').value = item.tglSkpp || '';
+            document.getElementById('upTglSkpp').value = formatDateToId(item.tglSkpp, false);
             document.getElementById('upNoSkpp').value = item.noSkpp || '';
             document.getElementById('upKeterangan').value = item.keterangan || '';
             renderSopChecklist('upChecklistList', 'upChecklistGroup', item.urusan || '', item.checklistDokumen || []);
@@ -7197,7 +7394,12 @@
         function confirmUpdateStatus() {
             if (!pendingUpdateId) return;
             var newStatus = document.getElementById('upStatusSelect').value;
-            var tglSkpp = document.getElementById('upTglSkpp').value;
+            var tglSkpp = String(document.getElementById('upTglSkpp').value || '').trim();
+            if (tglSkpp && !isValidDateId(tglSkpp)) {
+                showToast('Format Tanggal SKPP harus dd/mm/yyyy yang valid (contoh: 01/12/2026).', 'error');
+                document.getElementById('upTglSkpp').focus();
+                return;
+            }
             var noSkpp = document.getElementById('upNoSkpp').value.trim();
             var ket = document.getElementById('upKeterangan').value.trim();
             var extraMeta = {
@@ -8027,7 +8229,7 @@
                     s4Aoa.push([
                         idx + 1,
                         String(e.id || ''),
-                        String(e.timestamp || ''),
+                        String(formatDateToId(e.timestamp, false) || ''),
                         String(e.nip || ''),
                         String(e.namaPemohon || ''),
                         String(e.kabKota || ''),
@@ -8035,7 +8237,7 @@
                         String(e.unitKerja || ''),
                         String(e.kategoriUtama || ''),
                         String(e.urusan || ''),
-                        String(e.tglSkpp || ''),
+                        String(formatDateToId(e.tglSkpp, false) || ''),
                         String(e.noSkpp || ''),
                         String(e.status || ''),
                         String(e.operator || '')
@@ -8562,10 +8764,10 @@
             var detailAoa = [['NO', 'ID_Registrasi', 'Tanggal', 'NIP', 'Nama_Pegawai', 'Kab_Kota', 'Satuan_Kerja', 'Unit_Kerja', 'Kategori_Utama', 'Jenis_Layanan', 'Tgl_SKPP', 'No_SKPP', 'Status', 'Operator']];
             month.entries.forEach(function (e, idx) {
                 detailAoa.push([
-                    idx + 1, String(e.id || ''), String(e.timestamp || ''), String(e.nip || ''),
+                    idx + 1, String(e.id || ''), String(formatDateToId(e.timestamp, false) || ''), String(e.nip || ''),
                     String(e.namaPemohon || ''), String(e.kabKota || ''), String(e.satuanKerja || ''),
                     String(e.unitKerja || ''), String(e.kategoriUtama || ''), String(e.urusan || ''),
-                    String(e.tglSkpp || ''), String(e.noSkpp || ''), String(e.status || ''), String(e.operator || '')
+                    String(formatDateToId(e.tglSkpp, false) || ''), String(e.noSkpp || ''), String(e.status || ''), String(e.operator || '')
                 ]);
             });
             var wsDetail = XLSX.utils.aoa_to_sheet(detailAoa);
@@ -8983,7 +9185,7 @@
 
             if (typeof val === 'number' && val > 25000 && val < 80000) {
                 var dt = XLSX.SSF.parse_date_code(val);
-                if (dt) return dt.y + '-' + pad2(dt.m) + '-' + pad2(dt.d);
+                if (dt) return pad2(dt.d) + '/' + pad2(dt.m) + '/' + dt.y;
             }
             var s = String(val).trim().replace(/^'+/, '');
             if (!s) return '';
@@ -8992,12 +9194,12 @@
                 var num = parseFloat(s);
                 if (num > 25000 && num < 80000) {
                     var dt2 = XLSX.SSF.parse_date_code(num);
-                    if (dt2) return dt2.y + '-' + pad2(dt2.m) + '-' + pad2(dt2.d);
+                    if (dt2) return pad2(dt2.d) + '/' + pad2(dt2.m) + '/' + dt2.y;
                 }
             }
 
             var ymd = s.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
-            if (ymd) return ymd[1] + '-' + pad2(ymd[2]) + '-' + pad2(ymd[3]);
+            if (ymd) return pad2(ymd[3]) + '/' + pad2(ymd[2]) + '/' + ymd[1];
 
             var dmy = s.match(/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{2,4})/);
             if (dmy) {
@@ -9007,7 +9209,7 @@
                 if (y < 100) y += (y >= 50 ? 1900 : 2000);
                 if (m > 12 && d <= 12) { var tmp = d; d = m; m = tmp; }
                 if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-                    return y + '-' + pad2(m) + '-' + pad2(d);
+                    return pad2(d) + '/' + pad2(m) + '/' + y;
                 }
             }
 
@@ -9015,7 +9217,7 @@
             if (txt && BULAN_CLIENT_MAP[txt[2]]) {
                 var y2 = parseInt(txt[3], 10);
                 if (y2 < 100) y2 += (y2 >= 50 ? 1900 : 2000);
-                return y2 + '-' + pad2(BULAN_CLIENT_MAP[txt[2]]) + '-' + pad2(txt[1]);
+                return pad2(txt[1]) + '/' + pad2(BULAN_CLIENT_MAP[txt[2]]) + '/' + y2;
             }
 
             return s;

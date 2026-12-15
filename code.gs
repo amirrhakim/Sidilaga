@@ -214,7 +214,7 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify({
       ok: true,
       app: 'SIDILAGA',
-      timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')
+      timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss')
     })).setMimeType(ContentService.MimeType.JSON);
   }
   return HtmlService.createHtmlOutputFromFile('index')
@@ -330,7 +330,7 @@ function appendAuditLogs(entries) {
     const logSheet = ensureLogSheet();
     const startRow = logSheet.getLastRow() + 1;
     const rows = entries.map(e => [
-      "'" + String(e.timestamp || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')),
+      "'" + String(e.timestamp || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss')),
       String(e.id || '').trim(),
       String(e.aksi || 'Aktivitas').trim(),
       String(e.statusLama || '-').trim(),
@@ -477,16 +477,18 @@ function parseDateSafe(val) {
     }
   }
 
-  // 2. ISO yyyy-MM-dd atau yyyy/MM/dd
-  const ymd = s.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+  // 2. ISO yyyy-MM-dd atau yyyy/MM/dd (opsional HH:mm:ss)
+  const ymd = s.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (ymd) {
     const yr = Number(ymd[1]), mon = Number(ymd[2]), day = Number(ymd[3]);
-    if (isValidCalendarDate(yr, mon, day)) return new Date(yr, mon - 1, day);
+    if (isValidCalendarDate(yr, mon, day)) {
+      return new Date(yr, mon - 1, day, Number(ymd[4] || 0), Number(ymd[5] || 0), Number(ymd[6] || 0));
+    }
     return null;
   }
 
-  // 3. Format Indonesia dd/MM/yyyy, dd-MM-yyyy, dd.MM.yyyy (termasuk tahun 2 digit)
-  const dmy = s.match(/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{2,4})/);
+  // 3. Format Indonesia dd/MM/yyyy, dd-MM-yyyy, dd.MM.yyyy (opsional HH:mm:ss, termasuk tahun 2 digit)
+  const dmy = s.match(/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (dmy) {
     let day = Number(dmy[1]);
     let mon = Number(dmy[2]);
@@ -497,7 +499,7 @@ function parseDateSafe(val) {
       const tmp = day; day = mon; mon = tmp;
     }
     if (isValidCalendarDate(yr, mon, day)) {
-      return new Date(yr, mon - 1, day);
+      return new Date(yr, mon - 1, day, Number(dmy[4] || 0), Number(dmy[5] || 0), Number(dmy[6] || 0));
     }
     return null;
   }
@@ -517,6 +519,18 @@ function parseDateSafe(val) {
 
   const d = new Date(s);
   return isNaN(d.getTime()) ? null : d;
+}
+
+function formatDateId(val, keepTime) {
+  const s = String(val === undefined || val === null ? '' : val).trim();
+  if (!s) return '';
+  const d = parseDateSafe(val);
+  if (!d) return s;
+  if (keepTime) {
+    const tMatch = s.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+    if (tMatch) return Utilities.formatDate(d, 'Asia/Jakarta', 'dd/MM/yyyy') + ' ' + tMatch[1];
+  }
+  return Utilities.formatDate(d, 'Asia/Jakarta', 'dd/MM/yyyy');
 }
 
 const KAB_KOTA_ALIAS_MAP = {
@@ -1440,7 +1454,7 @@ function submitData(token, formData) {
     lock.waitLock(10000);
     const now = new Date();
     const tglKode = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd');
-    const timestampStr = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const timestampStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
 
     const dataSheet = getOrCreateSheet(CONFIG.SHEETS.DATA);
     ensureDataExtendedHeaders(dataSheet);
@@ -1494,7 +1508,7 @@ function submitData(token, formData) {
 
     const tglSkppParsed = parseDateSafe(formData.tglSkpp);
     const tglSkppSave = tglSkppParsed
-      ? ("'" + Utilities.formatDate(tglSkppParsed, 'Asia/Jakarta', 'yyyy-MM-dd'))
+      ? ("'" + Utilities.formatDate(tglSkppParsed, 'Asia/Jakarta', 'dd/MM/yyyy'))
       : (String(formData.tglSkpp || '').trim() ? ("'" + String(formData.tglSkpp).trim()) : '');
 
     // Field baru V.3: Status Pegawai (PNS/PPPK), Indikator Kelebihan Bayar (STS), Checklist SOP
@@ -1614,7 +1628,7 @@ function getAllData(token) {
       const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya' ? 'Ya' : 'Tidak';
       return {
         id: String(r[0] || '').trim(),
-        timestamp: r[1],
+        timestamp: formatDateId(r[1], true),
         nip: r[2],
         namaPemohon: r[3],
         jabatan: r[4],
@@ -1628,7 +1642,7 @@ function getAllData(token) {
         status: status,
         hariKerja: sla.hariKerja,
         slaLevel: sla.slaLevel,
-        tglSkpp: (function(v){ const d = parseDateSafe(v); return d ? Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd') : (v || ''); })(r[11]),
+        tglSkpp: formatDateId(r[11], false),
         noSkpp: r[12] || '',
         keterangan: cleanKet,
         dokumenUrl: dokUrl,
@@ -1672,7 +1686,7 @@ function updateDataStatus(token, dataId, newStatus, keterangan, tglSkpp, noSkpp,
     const ids = dataSheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
     const now = new Date();
     const nowStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
-    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
 
     for (let i = 0; i < ids.length; i++) {
       if (String(ids[i][0] || '').trim() === targetId) {
@@ -1682,7 +1696,7 @@ function updateDataStatus(token, dataId, newStatus, keterangan, tglSkpp, noSkpp,
         if (tglSkpp !== undefined && tglSkpp !== null) {
           const parsedSkpp = parseDateSafe(tglSkpp);
           const fmtSkpp = parsedSkpp
-            ? ("'" + Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'yyyy-MM-dd'))
+            ? ("'" + Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'dd/MM/yyyy'))
             : (String(tglSkpp).trim() ? ("'" + String(tglSkpp).trim()) : '');
           dataSheet.getRange(rowNum, 12).setValue(fmtSkpp);
         }
@@ -1774,7 +1788,7 @@ function editData(token, dataId, updatedData) {
     const ids = dataSheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
     const now = new Date();
     const nowStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
-    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     const sekolahMap = buildSekolahKabMap();
 
     for (let i = 0; i < ids.length; i++) {
@@ -1792,7 +1806,7 @@ function editData(token, dataId, updatedData) {
 
         const tglSkppParsed = parseDateSafe(updatedData.tglSkpp);
         const tglSkppStr = tglSkppParsed
-          ? Utilities.formatDate(tglSkppParsed, 'Asia/Jakarta', 'yyyy-MM-dd')
+          ? Utilities.formatDate(tglSkppParsed, 'Asia/Jakarta', 'dd/MM/yyyy')
           : String(updatedData.tglSkpp || '').trim();
 
         const existingKet = dataSheet.getRange(rowNum, 14).getDisplayValue();
@@ -1884,7 +1898,7 @@ function batchUpdateStatus(token, idList, newStatus) {
 
     const now = new Date();
     const nowStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
-    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     const auditVal = `${session.nama} (${nowStr})`;
 
     let updatedCount = 0;
@@ -1950,7 +1964,7 @@ function deleteData(token, id) {
         const prevNama = String(dataSheet.getRange(rowNum, 4).getDisplayValue() || '').trim();
         dataSheet.deleteRow(rowNum);
         appendAuditLogs([{
-          timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss'),
+          timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss'),
           id: targetId,
           aksi: 'Hapus Berkas',
           statusLama: prevSt,
@@ -2199,9 +2213,9 @@ function importSkppBatch(token, rowsData, options) {
       const parsedTgl = parseDateSafe(item.tglSkpp);
       const refDate = parsedTgl || now;
       const tglKode = Utilities.formatDate(refDate, 'Asia/Jakarta', 'yyyyMMdd');
-      const timestampStr = Utilities.formatDate(refDate, 'Asia/Jakarta', 'yyyy-MM-dd');
+      const timestampStr = Utilities.formatDate(refDate, 'Asia/Jakarta', 'dd/MM/yyyy');
       const tglSkppFormatted = parsedTgl
-        ? Utilities.formatDate(parsedTgl, 'Asia/Jakarta', 'yyyy-MM-dd')
+        ? Utilities.formatDate(parsedTgl, 'Asia/Jakarta', 'dd/MM/yyyy')
         : String(item.tglSkpp || '').trim();
 
       lastSeq++;
@@ -2304,7 +2318,7 @@ function repairExistingData(token) {
       if (dispSkpp) {
         const parsedSkpp = parseDateSafe(rawSkpp !== '' ? rawSkpp : dispSkpp);
         if (parsedSkpp) {
-          const fmtSkpp = Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'yyyy-MM-dd');
+          const fmtSkpp = Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'dd/MM/yyyy');
           if (dispSkpp !== fmtSkpp) {
             newRow[11] = "'" + fmtSkpp;
             dateFixedInRow = true;
@@ -2531,7 +2545,7 @@ function getMonthlyRecapData(token) {
         nip: r[2], namaPemohon: r[3], kabKota: wil.kabKota,
         satuanKerja: wil.satuanKerja, unitKerja: r[6],
         kategoriUtama: kat, urusan: r[9], status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
-        tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'yyyy-MM-dd') : String(r[11] || '').trim(),
+        tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'dd/MM/yyyy') : String(r[11] || '').trim(),
         noSkpp: r[12] || '',
         operator: r[14]
       });
@@ -2579,7 +2593,7 @@ function searchPublicData(keyword) {
         const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya';
         results.push({
           id: String(r[0]).trim(),
-          timestamp: r[1],
+          timestamp: formatDateId(r[1], true),
           nip: r[2],
           namaPemohon: r[3],
           statusPegawai: String(r[16] || '').trim().toUpperCase(),
@@ -2589,7 +2603,7 @@ function searchPublicData(keyword) {
           kategoriUtama: r[8] || '',
           urusan: r[9] || '',
           status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
-          tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'yyyy-MM-dd') : (r[11] || ''),
+          tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'dd/MM/yyyy') : (r[11] || ''),
           noSkpp: r[12] || '',
           keterangan: stripDokumenUrl(r[13] || ''),
           adaKelebihanBayar: adaSts ? 'Ya' : 'Tidak',
@@ -2624,7 +2638,7 @@ function submitFeedback(token, feedbackData) {
   try {
     lock.waitLock(10000);
     const sheet = getOrCreateSheet(CONFIG.SHEETS.FEEDBACK);
-    const tsStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    const tsStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     sheet.appendRow([
       "'" + tsStr,
       String(feedbackData.peran || '-').trim() || '-',
