@@ -463,7 +463,7 @@ function renderMonthlyRecap() {
         '<button type="button" class="action-dropdown-item" onclick="closeAllActionDropdowns();printAnnualRecap(\'' + escapeHtml(annual.tahun) + '\')">' +
         '<span class="material-icons-round">picture_as_pdf</span> PDF Rekap Tahunan (2 Hal)</button>' +
         '<button type="button" class="action-dropdown-item" onclick="closeAllActionDropdowns();printServiceRecap(\'year\', \'' + escapeHtml(annual.tahun) + '\')">' +
-        '<span class="material-icons-round">summarize</span> PDF Per Kategori &amp; Jenis Layanan</button>' +
+        '<span class="material-icons-round">summarize</span> PDF Per Kategori &amp; Rincian Nama</button>' +
         '</div></div>';
     html += '</div></div>';
 
@@ -550,7 +550,7 @@ function renderMonthlyRecap() {
             '<button type="button" class="action-dropdown-item" onclick="closeAllActionDropdowns();printMonthRecap(\'' + escapeHtml(month.bulan) + '\')">' +
             '<span class="material-icons-round">picture_as_pdf</span> PDF Rekap Bulanan</button>' +
             '<button type="button" class="action-dropdown-item" onclick="closeAllActionDropdowns();printServiceRecap(\'month\', \'' + escapeHtml(month.bulan) + '\')">' +
-            '<span class="material-icons-round">summarize</span> PDF Per Kategori &amp; Jenis Layanan</button>' +
+            '<span class="material-icons-round">summarize</span> PDF Per Kategori &amp; Rincian Nama</button>' +
             '</div></div>';
         html += '</div></div>';
 
@@ -1282,27 +1282,59 @@ function printServiceRecap(scope, key) {
         return out;
     }
 
+    function periodeRekapLabel(e) {
+        var sk = String((e && e._basisSortKey) || '');
+        if (sk.length >= 6) {
+            var mi = parseInt(sk.slice(4, 6), 10) - 1;
+            if (mi >= 0 && mi < 12) return NAMA_BULAN_ID[mi] + ' ' + sk.slice(0, 4);
+        }
+        return '-';
+    }
+
+    function statusColor(st) {
+        var s = String(st || '').trim();
+        if (s === 'Selesai' || s === 'Diterima') return '#1b5e20';
+        if (s === 'Revisi (TMS)' || s === 'Ditolak') return '#b71c1c';
+        if (s === 'Diproses SIMGAJI') return '#01579b';
+        return '#e65100';
+    }
+
+    var entryMap = {};
+    (ctx.entries || []).forEach(function (e) {
+        var k = (String(e.kategoriUtama || '').trim() || 'Lainnya') + '||' + (String(e.urusan || '').trim() || 'Lainnya');
+        if (!entryMap[k]) entryMap[k] = [];
+        entryMap[k].push(e);
+    });
+
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>SIDILAGA_Rekap_Per_Layanan_' + escapeHtml(ctx.fileKey) + '</title><style>';
-    html += '@page { size: A4 ' + (isYear ? 'landscape' : 'portrait') + '; margin: 12mm 14mm; }';
+    html += '@page { size: A4 landscape; margin: 11mm 12mm; }';
     html += '* { box-sizing: border-box; }';
     html += 'body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; background: #fff; }';
     html += '.kop { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; font-family: "Times New Roman", Times, serif; }';
     html += '.kop h1 { font-size: 14px; margin: 0; letter-spacing: 0.4px; } .kop h2 { font-size: 16px; margin: 2px 0; } .kop p { font-size: 10.5px; margin: 1px 0 0; }';
     html += '.doc-title { text-align: center; margin-bottom: 10px; font-family: "Times New Roman", Times, serif; }';
-    html += '.doc-title h3 { font-size: 13.5px; margin: 0 0 2px; text-decoration: underline; } .doc-title p { font-size: 11.5px; margin: 0; }';
-    html += 'table { width: 100%; border-collapse: collapse; font-size: ' + (isYear ? '9px' : '10.5px') + '; }';
-    html += 'th, td { border: 1px solid #444; padding: ' + (isYear ? '3.5px 4px' : '5px 7px') + '; text-align: center; }';
+    html += '.doc-title h3 { font-size: 13.5px; margin: 0 0 2px; text-decoration: underline; } .doc-title p { font-size: 11px; margin: 0; }';
+    html += 'table { width: 100%; border-collapse: collapse; font-size: ' + (isYear ? '9px' : '10px') + '; }';
+    html += 'thead { display: table-header-group; }';
+    html += 'th, td { border: 1px solid #444; padding: ' + (isYear ? '3.5px 4px' : '4.5px 6px') + '; text-align: center; vertical-align: top; }';
     html += 'th { background: #1a237e; color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
     html += 'td.left, th.left { text-align: left; } td.indent { padding-left: 16px; }';
-    html += 'tr { page-break-inside: avoid; }';
+    html += 'tr { page-break-inside: avoid; break-inside: avoid; }';
     html += 'tr.cat-row td { background: #e8eaf6; font-weight: 700; color: #1a237e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+    html += 'tr.svc-row td { background: #f4f6fb; font-weight: 700; color: #283593; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
     html += 'tr.grand-row td { background: #c5cae9; font-weight: 800; color: #1a237e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
     html += '.muted { color: #999; }';
-    html += '.foot-note { margin-top: 8px; font-size: 9.5px; color: #555; display: flex; justify-content: space-between; }';
+    html += '.page-break { page-break-before: always; break-before: page; }';
+    html += 'table.rincian-tbl { font-size: 8.5px; table-layout: fixed; word-wrap: break-word; overflow-wrap: break-word; }';
+    html += 'table.rincian-tbl th, table.rincian-tbl td { padding: 3.5px 4.5px; }';
+    html += '.sub-meta { font-size: 7.8px; color: #444; margin-top: 1px; line-height: 1.25; }';
+    html += '.nip-mono { font-family: "Courier New", Courier, monospace; font-size: 8px; color: #222; }';
+    html += '.foot-note { margin-top: 8px; font-size: 9px; color: #555; display: flex; justify-content: space-between; }';
     html += getOfficialSignatureCss();
     html += '.ba-sign-wrap { margin-top: 14px; font-size: 10.5px; } .ba-space { height: 40px; } .ba-bottom { margin-top: 10px; }';
     html += '</style></head><body>';
 
+    // ================= HALAMAN 1: REKAPITULASI PER KATEGORI & JENIS LAYANAN =================
     var logosSvc = getOfficialLogoUrls();
     html += '<div class="kop"><img src="' + escapeHtml(logosSvc.sumut) + '" alt="Logo Pemprov Sumut" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;" />';
     html += '<div style="flex:1;"><h1>PEMERINTAH PROVINSI SUMATERA UTARA</h1><h2>DINAS PENDIDIKAN</h2><p>Subbagian Keuangan — Bagian Penggajian (SIDILAGA)</p><p>Jl. Teuku Cik Ditiro No. 1-D, Medan, Sumatera Utara</p></div>';
@@ -1324,6 +1356,78 @@ function printServiceRecap(scope, key) {
     html += '<tr class="grand-row"><td></td><td class="left">TOTAL KESELURUHAN</td>' + cells(bd.grand, true) + '</tr>';
     html += '</tbody></table>';
     html += '<div class="foot-note"><span>Sumber Data: SIDILAGA — Subbagian Keuangan Dinas Pendidikan Provinsi Sumatera Utara</span><span>Dicetak pada: ' + escapeHtml(tglCetak) + '</span></div>';
+    html += buildOfficialSignatureHtml(ctx.tglBaUpper);
+
+    // ================= HALAMAN 2 DST.: LAMPIRAN DAFTAR RINCIAN NAMA PEMOHON =================
+    html += '<div class="page-break"></div>';
+    html += '<div class="doc-title" style="margin-bottom:8px;">';
+    html += '<h3>LAMPIRAN: DAFTAR RINCIAN NAMA PEMOHON PER KATEGORI &amp; JENIS LAYANAN</h3>';
+    html += '<p>Periode: <strong>' + escapeHtml(ctx.periodLabel) + '</strong> &nbsp;|&nbsp; Basis: <strong>' + escapeHtml(getRekapDateBasisLabel()) + '</strong> &nbsp;|&nbsp; Total: <strong>' + bd.grand.total + ' berkas</strong></p>';
+    html += '</div>';
+
+    html += '<table class="rincian-tbl"><thead><tr>' +
+        '<th style="width:28px;">No</th>' +
+        '<th class="left" style="width:19%;">Nama Pemohon / NIP</th>' +
+        '<th style="width:6%;">Pegawai</th>' +
+        '<th class="left" style="width:20%;">Unit Kerja / Wilayah</th>' +
+        '<th style="width:11%;">Periode / Tgl SKPP</th>' +
+        '<th class="left" style="width:11%;">No. SKPP</th>' +
+        '<th style="width:10%;">Status</th>' +
+        '<th class="left" style="width:20%;">Keterangan</th>' +
+        '</tr></thead><tbody>';
+
+    var grandCount = 0;
+    bd.groups.forEach(function (g) {
+        if (g.subtotal.total === 0) return;
+        html += '<tr class="cat-row"><td colspan="8" class="left">KATEGORI: ' + escapeHtml(g.kategori.toUpperCase()) +
+            ' &nbsp;(' + g.subtotal.total + ' berkas &middot; Selesai: ' + g.subtotal.selesai + ' &middot; Belum: ' + g.subtotal.belum + ')</td></tr>';
+
+        g.services.forEach(function (s) {
+            var list = (entryMap[g.kategori + '||' + s.layanan] || []).slice();
+            if (list.length === 0) return;
+            list.sort(function (a, b) {
+                var ka = String(a._basisSortKey || '');
+                var kb = String(b._basisSortKey || '');
+                if (ka !== kb) return ka.localeCompare(kb);
+                return String(a.namaPemohon || '').localeCompare(String(b.namaPemohon || ''));
+            });
+
+            html += '<tr class="svc-row"><td colspan="8" class="left" style="padding-left:10px;">Jenis Layanan: ' +
+                escapeHtml(s.layanan) + ' &nbsp;(' + list.length + ' berkas &middot; Selesai: ' + s.selesai + ' &middot; Belum: ' + s.belum + ')</td></tr>';
+
+            list.forEach(function (e, i) {
+                var tglSkppTxt = (e._tglSkppDisplay && e._tglSkppDisplay !== '-') ? e._tglSkppDisplay : '';
+                var tglInputTxt = formatDateToId(e.timestamp, false) || '';
+                var periodeMeta = periodeRekapLabel(e);
+                var subDateTxt = tglSkppTxt
+                    ? ('SKPP: ' + tglSkppTxt)
+                    : (tglInputTxt ? ('Input: ' + tglInputTxt) : '');
+                var wilayahSub = [e.kabKota || '', e.satuanKerja || ''].filter(Boolean).join(' · ');
+
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td class="left"><strong>' + escapeHtml(e.namaPemohon || '-') + '</strong>' +
+                    (e.nip ? '<div class="sub-meta nip-mono">NIP. ' + escapeHtml(e.nip) + '</div>' : '') + '</td>' +
+                    '<td>' + escapeHtml(e.statusPegawai || '-') + '</td>' +
+                    '<td class="left">' + escapeHtml(e.unitKerja || '-') +
+                    (wilayahSub ? '<div class="sub-meta">' + escapeHtml(wilayahSub) + '</div>' : '') + '</td>' +
+                    '<td>' + escapeHtml(periodeMeta) +
+                    (subDateTxt ? '<div class="sub-meta">' + escapeHtml(subDateTxt) + '</div>' : '') + '</td>' +
+                    '<td class="left">' + escapeHtml(e.noSkpp || '-') + '</td>' +
+                    '<td style="font-weight:700;color:' + statusColor(e.status) + ';">' + escapeHtml(e.status || '-') + '</td>' +
+                    '<td class="left">' + escapeHtml(e.keterangan || '-') + '</td>' +
+                    '</tr>';
+            });
+            grandCount += list.length;
+        });
+    });
+
+    if (grandCount === 0) {
+        html += '<tr><td colspan="8" class="muted" style="padding:12px;">Belum ada berkas layanan pada periode ini.</td></tr>';
+    }
+    html += '<tr class="grand-row"><td colspan="8" class="left">TOTAL KESELURUHAN RINCIAN: ' + grandCount + ' BERKAS</td></tr>';
+    html += '</tbody></table>';
+    html += '<div class="foot-note"><span>Lampiran Rincian Nama — SIDILAGA Subbagian Keuangan Disdikprovsu</span><span>Dicetak pada: ' + escapeHtml(tglCetak) + '</span></div>';
     html += buildOfficialSignatureHtml(ctx.tglBaUpper);
     html += '</body></html>';
     printHtmlDocument(html, 'SIDILAGA_Rekap_Per_Layanan_' + ctx.fileKey);
