@@ -1,0 +1,26 @@
+{
+  "name": "SIDILAGA — Sistem Digital Layanan Gaji Disdikprovsu",
+  "short_name": "SIDILAGA",
+  "description": "Sistem Digital Layanan Penggajian ASN Subbagian Keuangan Dinas Pendidikan Provinsi Sumatera Utara",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1a237e",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/logo-disdik.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/logo-sumut.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

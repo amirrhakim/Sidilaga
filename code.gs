@@ -324,6 +324,36 @@ function ensureLogSheet() {
   return sheet;
 }
 
+function sanitizeSheetText(val) {
+  const s = String(val === undefined || val === null ? '' : val).trim();
+  if (!s || s === '-') return s;
+  if (/^[=+\-@\t\r]/.test(s)) return "'" + s;
+  return s;
+}
+
+function maskNipPublic(nip) {
+  const digits = String(nip || '').replace(/\D/g, '');
+  if (digits.length >= 12) {
+    return digits.slice(0, 8) + '********' + digits.slice(-2);
+  }
+  if (digits.length >= 6) {
+    return digits.slice(0, 4) + '****' + digits.slice(-2);
+  }
+  return '****';
+}
+
+function sanitizePublicKeterangan(rawKet, status) {
+  const clean = stripDokumenUrl(rawKet || '');
+  if (!clean) return '';
+  const st = normalizeStatusValue(status);
+  // Hapus detail sensitif Ahli Waris dari tampilan publik tanpa login
+  const filteredParts = clean.split('|').map(p => p.trim()).filter(p => p && !/^ahli\s*waris\s*:/i.test(p));
+  if (st === 'Revisi (TMS)') {
+    return filteredParts.join(' | ');
+  }
+  return '';
+}
+
 function appendAuditLogs(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return;
   try {
@@ -331,12 +361,12 @@ function appendAuditLogs(entries) {
     const startRow = logSheet.getLastRow() + 1;
     const rows = entries.map(e => [
       "'" + String(e.timestamp || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss')),
-      String(e.id || '').trim(),
-      String(e.aksi || 'Aktivitas').trim(),
-      String(e.statusLama || '-').trim(),
-      String(e.statusBaru || '-').trim(),
-      String(e.petugas || 'Sistem').trim(),
-      String(e.catatan || '').trim()
+      sanitizeSheetText(e.id || ''),
+      sanitizeSheetText(e.aksi || 'Aktivitas'),
+      sanitizeSheetText(e.statusLama || '-'),
+      sanitizeSheetText(e.statusBaru || '-'),
+      sanitizeSheetText(e.petugas || 'Sistem'),
+      sanitizeSheetText(e.catatan || '')
     ]);
     logSheet.getRange(startRow, 1, rows.length, 7).setValues(rows);
   } catch (err) {
@@ -367,7 +397,8 @@ function normalizeNominalDigits(val) {
   return clean ? parseInt(clean, 10) : 0;
 }
 
-function initializeSheets() {
+// Hanya dijalankan manual dari Apps Script Editor untuk setup awal spreadsheet baru
+function setupInitialSheetsManual() {
   const usersSheet = getOrCreateSheet(CONFIG.SHEETS.USERS);
   if (usersSheet.getLastRow() === 0) {
     usersSheet.appendRow(['Username', 'Password', 'Nama_Lengkap', 'Role', 'Status']);
@@ -393,6 +424,15 @@ function initializeSheets() {
 
   ensureLogSheet();
   return { status: 'ok' };
+}
+
+function initializeSheets(token) {
+  const session = verifySession(token);
+  if (!session) return unauthorizedResponse();
+  if (session.role !== 'admin') {
+    return { status: 'error', message: 'Akses ditolak. Hanya admin.' };
+  }
+  return setupInitialSheetsManual();
 }
 
 function unauthorizedResponse() {
@@ -1019,10 +1059,23 @@ function verifyPasswordHash(plainPassword, storedPassword) {
   return { valid: false, needsUpgrade: false };
 }
 
+function getUserSessionVersion(username) {
+  const key = 'SIDILAGA_UVER_' + String(username || '').trim().toLowerCase();
+  return PropertiesService.getScriptProperties().getProperty(key) || '1';
+}
+
+function bumpUserSessionVersion(username) {
+  const key = 'SIDILAGA_UVER_' + String(username || '').trim().toLowerCase();
+  const next = String(Date.now());
+  PropertiesService.getScriptProperties().setProperty(key, next);
+  return next;
+}
+
 function createSession(username, role, nama) {
   const token = Utilities.getUuid();
   const cache = CacheService.getScriptCache();
-  cache.put('SESSION_' + token, JSON.stringify({ username, role, nama }), CONFIG.SESSION_DURATION);
+  const ver = getUserSessionVersion(username);
+  cache.put('SESSION_' + token, JSON.stringify({ username, role, nama, ver }), CONFIG.SESSION_DURATION);
   return token;
 }
 
@@ -1031,7 +1084,13 @@ function verifySession(token) {
   const raw = CacheService.getScriptCache().get('SESSION_' + token);
   if (!raw) return null;
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.username) return null;
+    if (String(parsed.ver || '1') !== String(getUserSessionVersion(parsed.username))) {
+      destroySession(token);
+      return null;
+    }
+    return parsed;
   } catch (e) {
     return null;
   }
@@ -1046,13 +1105,22 @@ function login(username, password) {
     if (!username || !password) {
       return { status: 'error', message: 'Username dan password harus diisi.' };
     }
+    const uIn = String(username).trim().toLowerCase();
+    const pIn = String(password).trim();
+
+    // Proteksi brute-force: maks 5 percobaan gagal per username dalam 5 menit
+    const cache = CacheService.getScriptCache();
+    const failKey = 'LOGIN_FAIL_' + uIn;
+    const failCount = parseInt(cache.get(failKey) || '0', 10) || 0;
+    if (failCount >= 5) {
+      return { status: 'error', message: 'Terlalu banyak percobaan login gagal. Akun dikunci sementara selama 5 menit.' };
+    }
+
     const sheet = getOrCreateSheet(CONFIG.SHEETS.USERS);
     const lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: 'error', message: 'Belum ada user terdaftar.' };
 
     const rows = sheet.getRange(2, 1, lastRow - 1, 5).getDisplayValues();
-    const uIn = String(username).trim().toLowerCase();
-    const pIn = String(password).trim();
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -1076,6 +1144,7 @@ function login(username, password) {
             Logger.log('Password upgrade skipped: ' + migErr.message);
           }
         }
+        cache.remove(failKey);
         const token = createSession(row[0].trim(), role, nama);
         return {
           status: 'success',
@@ -1087,6 +1156,7 @@ function login(username, password) {
         };
       }
     }
+    cache.put(failKey, String(failCount + 1), 300);
     return { status: 'error', message: 'Username atau password salah.' };
   } catch (error) {
     return { status: 'error', message: 'Gagal login: ' + error.message };
@@ -1130,7 +1200,11 @@ function changeOwnPassword(token, currentPassword, newPassword) {
           return { status: 'error', message: 'Password saat ini salah.' };
         }
         sheet.getRange(i + 2, 2).setValue(hashPassword(nextPw));
-        return { status: 'success', message: 'Password Anda berhasil diperbarui.' };
+        // Cabut seluruh sesi lama di perangkat lain, lalu terbitkan token segar untuk sesi aktif ini
+        bumpUserSessionVersion(session.username);
+        destroySession(token);
+        const newToken = createSession(session.username, session.role, session.nama);
+        return { status: 'success', newToken: newToken, message: 'Password Anda berhasil diperbarui.' };
       }
     }
     return { status: 'error', message: 'User tidak ditemukan.' };
@@ -1203,9 +1277,9 @@ function addUser(token, userData) {
       }
     }
     sheet.appendRow([
-      username,
+      sanitizeSheetText(username),
       hashPassword(password),
-      nama,
+      sanitizeSheetText(nama),
       role,
       'Aktif'
     ]);
@@ -1238,6 +1312,7 @@ function deleteUser(token, username) {
     for (let i = 0; i < rows.length; i++) {
       if (String(rows[i][0] || '').trim().toLowerCase() === target) {
         sheet.deleteRow(i + 2);
+        bumpUserSessionVersion(target);
         return { status: 'success', message: `User "${username}" berhasil dihapus.` };
       }
     }
@@ -1269,7 +1344,9 @@ function resetPassword(token, username, newPassword) {
     for (let i = 0; i < rows.length; i++) {
       if (String(rows[i][0] || '').trim().toLowerCase() === target) {
         sheet.getRange(i + 2, 2).setValue(hashPassword(cleanPw));
-        return { status: 'success', message: 'Password berhasil direset.' };
+        bumpUserSessionVersion(target);
+        CacheService.getScriptCache().remove('LOGIN_FAIL_' + target);
+        return { status: 'success', message: 'Password berhasil direset dan sesi lama pengguna telah dicabut.' };
       }
     }
     return { status: 'error', message: 'User tidak ditemukan.' };
@@ -1283,7 +1360,10 @@ function resetPassword(token, username, newPassword) {
 // ============================================================
 // MASTER SEKOLAH & FORM OPTIONS
 // ============================================================
-function getFormOptions() {
+function getFormOptions(token) {
+  const session = verifySession(token);
+  if (!session) return unauthorizedResponse();
+
   let webAppUrl = '';
   try {
     webAppUrl = ScriptApp.getService().getUrl() || '';
@@ -1341,7 +1421,7 @@ function addSekolahToMasterIfMissing(kabKota, namaSekolah) {
       );
       if (exists) return false;
     }
-    sheet.appendRow([kabClean, sekClean]);
+    sheet.appendRow([sanitizeSheetText(kabClean), sanitizeSheetText(sekClean)]);
     return true;
   } catch (e) {
     Logger.log('addSekolahToMasterIfMissing error: ' + e.message);
@@ -1466,21 +1546,34 @@ function submitData(token, formData) {
     if (formData.dokumenData && formData.dokumenName) {
       try {
         const rawDoc = String(formData.dokumenData);
-        if (rawDoc.length > 14 * 1024 * 1024) {
-          throw new Error('Ukuran file melebihi batas maksimal (10 MB).');
+        // Batas 5 MB file asli (~7.5 MB base64) agar stabil di GAS doPost
+        if (rawDoc.length > 7.5 * 1024 * 1024) {
+          throw new Error('Ukuran file melebihi batas maksimal (5 MB).');
         }
-        const targetFolder = getEArsipTargetFolder(now, kategoriUtama);
         const safeOriginalName = String(formData.dokumenName).replace(/[\\/:*?"<>|]/g, '_');
+        const extMatch = safeOriginalName.toLowerCase().match(/\.([a-z0-9]+)$/);
+        const ext = extMatch ? extMatch[1] : '';
+        const allowedExts = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+        if (!allowedExts.includes(ext)) {
+          throw new Error('Tipe file tidak diizinkan. Hanya PDF, JPG, PNG, atau WEBP.');
+        }
+
+        const targetFolder = getEArsipTargetFolder(now, kategoriUtama);
         const finalFileName = `${id}_${nipClean || 'NIP'}_${safeOriginalName}`;
 
         let blob;
+        const allowedMimes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
         if (rawDoc.indexOf('base64,') !== -1) {
           const splitData = rawDoc.split('base64,');
           const mimeMatch = splitData[0].match(/:(.*?);/);
-          const contentType = (mimeMatch && mimeMatch[1]) ? mimeMatch[1] : 'application/octet-stream';
+          const contentType = (mimeMatch && mimeMatch[1]) ? mimeMatch[1].toLowerCase() : '';
+          if (!allowedMimes.includes(contentType)) {
+            throw new Error('Format MIME file tidak diizinkan (' + (contentType || 'tidak diketahui') + ').');
+          }
           blob = Utilities.newBlob(Utilities.base64Decode(splitData[1]), contentType, finalFileName);
         } else {
-          blob = Utilities.newBlob(Utilities.base64Decode(rawDoc), 'application/pdf', finalFileName);
+          const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
+          blob = Utilities.newBlob(Utilities.base64Decode(rawDoc), fallbackMime, finalFileName);
         }
         documentUrl = targetFolder.createFile(blob).getUrl();
       } catch (err) {
@@ -1528,23 +1621,23 @@ function submitData(token, formData) {
       id,
       "'" + timestampStr,
       nipText,
-      namaPemohon,
-      String(formData.jabatan || '').trim(),
-      kabSave,
-      unitSave,
+      sanitizeSheetText(namaPemohon),
+      sanitizeSheetText(formData.jabatan || ''),
+      sanitizeSheetText(kabSave),
+      sanitizeSheetText(unitSave),
       hpText,
-      kategoriUtama,
-      jenisLayanan,
+      sanitizeSheetText(kategoriUtama),
+      sanitizeSheetText(jenisLayanan),
       'Menunggu Verifikasi',
       tglSkppSave,
-      String(formData.noSkpp || '').trim(),
-      ketFinal,
-      op,
-      `${op} (${timestampStr})`,
+      sanitizeSheetText(formData.noSkpp || ''),
+      sanitizeSheetText(ketFinal),
+      sanitizeSheetText(op),
+      sanitizeSheetText(`${op} (${timestampStr})`),
       statusPegawai,
       adaKelebihan,
       nominalKelebihan || '',
-      nomorSts,
+      sanitizeSheetText(nomorSts),
       statusSetorSts,
       checklistJson
     ]);
@@ -1606,7 +1699,7 @@ function submitData(token, formData) {
   }
 }
 
-function getAllData(token) {
+function getAllData(token, tahunFilter) {
   const session = verifySession(token);
   if (!session) return unauthorizedResponse();
 
@@ -1615,10 +1708,17 @@ function getAllData(token) {
     const lastRow = dataSheet.getLastRow();
     if (lastRow <= 1) return [];
 
+    const targetTahun = String(tahunFilter || '').trim();
     const readCols = Math.max(16, Math.min(dataSheet.getLastColumn(), 22));
     const rows = dataSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
     const sekolahMap = buildSekolahKabMap();
-    return rows.filter(r => String(r[0] || '').trim()).map(r => {
+    const result = [];
+    rows.forEach(r => {
+      if (!String(r[0] || '').trim()) return;
+      if (targetTahun) {
+        const refD = parseDateSafe(r[11]) || parseDateSafe(r[1]);
+        if (!refD || String(refD.getFullYear()) !== targetTahun) return;
+      }
       const rawKet = r[13] || '';
       const dokUrl = extractDokumenUrl(rawKet);
       const cleanKet = stripDokumenUrl(rawKet);
@@ -1626,7 +1726,7 @@ function getAllData(token) {
       const sla = evaluasiSLA(r[1], status);
       const wil = resolveWilayah(r[5], r[6], sekolahMap);
       const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya' ? 'Ya' : 'Tidak';
-      return {
+      result.push({
         id: String(r[0] || '').trim(),
         timestamp: formatDateId(r[1], true),
         nip: r[2],
@@ -1654,8 +1754,9 @@ function getAllData(token) {
         nomorSts: adaSts === 'Ya' ? String(r[19] || '').trim() : '',
         statusSetorSts: adaSts === 'Ya' ? (String(r[20] || '').trim() || 'Belum Setor') : '',
         checklistDokumen: parseChecklistSafe(r[21])
-      };
+      });
     });
+    return result;
   } catch (error) {
     Logger.log('Error getAllData: ' + error.message);
     return { status: 'error', message: 'Gagal memuat data: ' + error.message };
@@ -1701,12 +1802,12 @@ function updateDataStatus(token, dataId, newStatus, keterangan, tglSkpp, noSkpp,
           dataSheet.getRange(rowNum, 12).setValue(fmtSkpp);
         }
         if (noSkpp !== undefined && noSkpp !== null) {
-          dataSheet.getRange(rowNum, 13).setValue(String(noSkpp).trim());
+          dataSheet.getRange(rowNum, 13).setValue(sanitizeSheetText(noSkpp));
         }
         if (keterangan !== undefined && keterangan !== null) {
           // Pertahankan tautan dokumen E-Arsip lama agar tidak pernah terhapus saat catatan diubah
           const existingKet = dataSheet.getRange(rowNum, 14).getDisplayValue();
-          dataSheet.getRange(rowNum, 14).setValue(mergeKeteranganWithDoc(keterangan, existingKet));
+          dataSheet.getRange(rowNum, 14).setValue(sanitizeSheetText(mergeKeteranganWithDoc(keterangan, existingKet)));
         }
 
         const logExtras = [];
@@ -1767,8 +1868,12 @@ function editData(token, dataId, updatedData) {
 
   const namaClean = String(updatedData.namaPemohon || '').trim();
   const nipClean = String(updatedData.nip || '').replace(/\D/g, '');
+  const hpInputClean = String(updatedData.noHp || '').replace(/[^\d+]/g, '').trim();
   if (!namaClean) return { status: 'error', message: 'Nama pemohon wajib diisi.' };
   if (nipClean.length !== 18) return { status: 'error', message: 'NIP harus terdiri dari 18 digit angka.' };
+  if (hpInputClean && hpInputClean.replace(/\D/g, '').length < 9) {
+    return { status: 'error', message: 'No. HP tidak valid (minimal 9 digit angka, atau kosongkan karena opsional).' };
+  }
 
   const validStatuses = ['Menunggu Verifikasi', 'Diproses SIMGAJI', 'Revisi (TMS)', 'Selesai', 'Diterima', 'Ditolak', 'Pending'];
   const statusClean = String(updatedData.status || 'Menunggu Verifikasi').trim();
@@ -1815,17 +1920,17 @@ function editData(token, dataId, updatedData) {
         // Update kolom C..N dan P (pertahankan ID di A, Timestamp di B, Operator_Input di O)
         dataSheet.getRange(rowNum, 3, 1, 12).setValues([[
           "'" + nipClean,
-          namaClean,
-          String(updatedData.jabatan || '').trim(),
-          wil.kabKota,
-          unitSave,
+          sanitizeSheetText(namaClean),
+          sanitizeSheetText(updatedData.jabatan || ''),
+          sanitizeSheetText(wil.kabKota),
+          sanitizeSheetText(unitSave),
           hpClean ? ("'" + hpClean) : '',
-          String(updatedData.kategoriUtama || '').trim(),
-          String(updatedData.jenisLayanan || '').trim(),
+          sanitizeSheetText(updatedData.kategoriUtama || ''),
+          sanitizeSheetText(updatedData.jenisLayanan || ''),
           statusClean,
           tglSkppStr ? ("'" + tglSkppStr) : '',
-          String(updatedData.noSkpp || '').trim(),
-          ketMerged
+          sanitizeSheetText(updatedData.noSkpp || ''),
+          sanitizeSheetText(ketMerged)
         ]]);
         dataSheet.getRange(rowNum, 16).setValue(`${session.nama} (${nowStr}) [Edit]`);
 
@@ -2229,19 +2334,19 @@ function importSkppBatch(token, rowsData, options) {
         id,                                               // A: ID_Registrasi
         "'" + timestampStr,                               // B: Timestamp (Plain Text)
         "'" + nipClean,                                   // C: NIP (Plain Text)
-        nama,                                             // D: Nama_Pegawai
-        String(item.jabatan || '-').trim() || '-',        // E: Jabatan
-        kabClean,                                         // F: Kab_Kota (ternormalisasi)
-        String(item.asalSekolah || '').trim() || '-',     // G: Asal_Sekolah_Unit
+        sanitizeSheetText(nama),                          // D: Nama_Pegawai
+        sanitizeSheetText(String(item.jabatan || '-').trim() || '-'), // E: Jabatan
+        sanitizeSheetText(kabClean),                      // F: Kab_Kota (ternormalisasi)
+        sanitizeSheetText(String(item.asalSekolah || '').trim() || '-'), // G: Asal_Sekolah_Unit
         '',                                               // H: No_HP
-        mappedLayanan.kategori,                           // I: Kategori_Utama (auto-mapped)
-        mappedLayanan.jenis,                              // J: Jenis_Layanan (auto-mapped)
+        sanitizeSheetText(mappedLayanan.kategori),        // I: Kategori_Utama (auto-mapped)
+        sanitizeSheetText(mappedLayanan.jenis),           // J: Jenis_Layanan (auto-mapped)
         defaultStatus,                                    // K: Status
         tglSkppFormatted ? ("'" + tglSkppFormatted) : '', // L: Tgl_SKPP (Plain Text anti-serial)
-        noSkpp,                                           // M: No_SKPP
-        String(item.keterangan || '').trim(),             // N: Keterangan
-        opLabel,                                          // O: Operator_Input
-        auditLabel,                                       // P: Update_Terakhir
+        sanitizeSheetText(noSkpp),                        // M: No_SKPP
+        sanitizeSheetText(item.keterangan || ''),         // N: Keterangan
+        sanitizeSheetText(opLabel),                       // O: Operator_Input
+        sanitizeSheetText(auditLabel),                    // P: Update_Terakhir
         String(item.statusPegawai || '').trim().toUpperCase(), // Q: Status_Pegawai
         'Tidak',                                          // R: Ada_Kelebihan_Bayar
         '',                                               // S: Nominal_Kelebihan_Bayar
@@ -2312,27 +2417,34 @@ function repairExistingData(token) {
         rowChanged = true;
       }
 
-      // 2. Rapikan Tgl_SKPP (Kolom L / index 11) jika berupa angka serial atau format tak seragam
+      // 2. Rapikan Tgl_SKPP (Kolom L) & Timestamp (Kolom B) menjadi format seragam dd/MM/yyyy
       const rawSkpp = row[11];
       const dispSkpp = String(disp[11] || '').trim();
+      let fmtSkpp = '';
       if (dispSkpp) {
         const parsedSkpp = parseDateSafe(rawSkpp !== '' ? rawSkpp : dispSkpp);
         if (parsedSkpp) {
-          const fmtSkpp = Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'dd/MM/yyyy');
+          fmtSkpp = Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'dd/MM/yyyy');
           if (dispSkpp !== fmtSkpp) {
             newRow[11] = "'" + fmtSkpp;
             dateFixedInRow = true;
             rowChanged = true;
           }
-          // Jika data berasal dari Import Excel, sinkronkan Timestamp (Kolom B) dengan Tgl_SKPP
-          if (String(disp[14] || '').indexOf('Import Excel') === 0) {
-            const dispTs = String(disp[1] || '').trim().slice(0, 10);
-            if (dispTs !== fmtSkpp) {
-              newRow[1] = "'" + fmtSkpp;
-              dateFixedInRow = true;
-              rowChanged = true;
-            }
-          }
+        }
+      }
+      const dispTsFull = String(disp[1] || '').trim();
+      if (String(disp[14] || '').indexOf('Import Excel') === 0 && fmtSkpp) {
+        if (dispTsFull !== fmtSkpp) {
+          newRow[1] = "'" + fmtSkpp;
+          dateFixedInRow = true;
+          rowChanged = true;
+        }
+      } else if (dispTsFull) {
+        const fmtTs = formatDateId(row[1] !== '' ? row[1] : dispTsFull, true);
+        if (fmtTs && dispTsFull !== fmtTs) {
+          newRow[1] = "'" + fmtTs;
+          dateFixedInRow = true;
+          rowChanged = true;
         }
       }
       if (dateFixedInRow) fixedDate++;
@@ -2360,6 +2472,15 @@ function repairExistingData(token) {
 
     if (changedAnyRow > 0) {
       range.setValues(updatedRows);
+      appendAuditLogs([{
+        timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss'),
+        id: 'SYSTEM-REPAIR',
+        aksi: 'Rapikan Data',
+        statusLama: '-',
+        statusBaru: 'Selesai',
+        petugas: session.nama || session.username,
+        catatan: `${changedAnyRow} baris diperbarui (${fixedKab} Kab/Kota, ${fixedDate} Tanggal, ${fixedLayanan} Layanan)`
+      }]);
     }
 
     return {
@@ -2380,14 +2501,22 @@ function repairExistingData(token) {
 // ============================================================
 // DASHBOARD & REKAP BULANAN (DENGAN RINGKASAN SLA)
 // ============================================================
-function getDashboardStats(token) {
+function getDashboardStats(token, tahunFilter) {
   const session = verifySession(token);
   if (!session) return unauthorizedResponse();
   if (!['admin', 'pimpinan'].includes(session.role)) {
     return { status: 'error', message: 'Akses ditolak. Hanya Admin dan Pimpinan.' };
   }
 
+  const targetTahun = String(tahunFilter || '').trim();
+  const currentYearStr = String(new Date().getFullYear());
+  const trendYear = targetTahun || currentYearStr;
+
   const stats = {
+    selectedYear: targetTahun,
+    trendYear: trendYear,
+    availableYears: [currentYearStr],
+    trendBulanan: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     totalKeseluruhan: 0,
     byKategori: {
       'Penghentian Gaji & SKPP': 0,
@@ -2420,8 +2549,7 @@ function getDashboardStats(token) {
     },
     perKabKota: {},
     perSatuanKerja: {},
-    perWilayahGrouped: {},
-    perBulan: {}
+    perWilayahGrouped: {}
   };
 
   try {
@@ -2432,9 +2560,19 @@ function getDashboardStats(token) {
     const sekolahMap = buildSekolahKabMap();
     const readCols = Math.max(16, Math.min(dataSheet.getLastColumn(), 22));
     const rows = dataSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
+    const yearSet = new Set([currentYearStr]);
+
     rows.forEach(r => {
       if (!String(r[0] || '').trim()) return;
+      const refD = parseDateSafe(r[11]) || parseDateSafe(r[1]);
+      const rowYear = refD ? String(refD.getFullYear()) : '';
+      if (rowYear) yearSet.add(rowYear);
+      if (targetTahun && rowYear !== targetTahun) return;
+
       stats.totalKeseluruhan++;
+      if (refD && rowYear === trendYear) {
+        stats.trendBulanan[refD.getMonth()]++;
+      }
 
       const kat = String(r[8] || '').trim();
       const jenis = String(r[9] || '').trim();
@@ -2484,13 +2622,9 @@ function getDashboardStats(token) {
           stats.perWilayahGrouped[sk].kabKota[kabLabel] = (stats.perWilayahGrouped[sk].kabKota[kabLabel] || 0) + 1;
         }
       }
-
-      const d = parseDateSafe(r[1]);
-      if (d) {
-        const monthKey = Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM');
-        stats.perBulan[monthKey] = (stats.perBulan[monthKey] || 0) + 1;
-      }
     });
+
+    stats.availableYears = Array.from(yearSet).sort().reverse();
     return stats;
   } catch (error) {
     Logger.log('Error getDashboardStats: ' + error.message);
@@ -2508,7 +2642,8 @@ function getMonthlyRecapData(token) {
     if (lastRow <= 1) return [];
 
     const sekolahMap = buildSekolahKabMap();
-    const rows = dataSheet.getRange(2, 1, lastRow - 1, 16).getDisplayValues();
+    const readCols = Math.max(16, Math.min(dataSheet.getLastColumn(), 22));
+    const rows = dataSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
     const byMonth = {};
 
     rows.forEach(r => {
@@ -2539,14 +2674,22 @@ function getMonthlyRecapData(token) {
       if (normalizeStatusValue(r[10]) === 'Selesai') m.selesai++;
 
       const wil = resolveWilayah(r[5], r[6], sekolahMap);
+      const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya' ? 'Ya' : 'Tidak';
       m.entries.push({
         id: String(r[0] || '').trim(),
         timestamp: inputD ? Utilities.formatDate(inputD, 'Asia/Jakarta', 'dd/MM/yyyy') : '',
-        nip: r[2], namaPemohon: r[3], kabKota: wil.kabKota,
+        nip: r[2], namaPemohon: r[3],
+        statusPegawai: String(r[16] || '').trim().toUpperCase(),
+        kabKota: wil.kabKota,
         satuanKerja: wil.satuanKerja, unitKerja: r[6],
         kategoriUtama: kat, urusan: r[9], status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
         tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'dd/MM/yyyy') : String(r[11] || '').trim(),
         noSkpp: r[12] || '',
+        keterangan: stripDokumenUrl(r[13] || ''),
+        adaKelebihanBayar: adaSts,
+        nominalKelebihanBayar: adaSts === 'Ya' ? normalizeNominalDigits(r[18]) : 0,
+        nomorSts: adaSts === 'Ya' ? String(r[19] || '').trim() : '',
+        statusSetorSts: adaSts === 'Ya' ? (String(r[20] || '').trim() || 'Belum Setor') : '',
         operator: r[14]
       });
     });
@@ -2564,9 +2707,23 @@ function getMonthlyRecapData(token) {
 function searchPublicData(keyword) {
   try {
     const cleanKey = String(keyword || '').trim();
-    if (cleanKey.length < 3) {
-      return { status: 'error', message: 'Masukkan minimal 3 karakter (Nama, NIP, atau ID Registrasi).' };
+    const keyDigits = cleanKey.replace(/\D/g, '');
+    const isIdQuery = /^asn-\d{8}-\d+/i.test(cleanKey);
+    const isNipQuery = keyDigits.length >= 8 && /^[0-9\s-]+$/.test(cleanKey);
+
+    if (!isIdQuery && !isNipQuery && cleanKey.length < 4) {
+      return { status: 'error', message: 'Masukkan ID Registrasi lengkap (ASN-...), minimal 8 digit NIP, atau minimal 4 huruf Nama.' };
     }
+
+    // Rate-limit ringan anti-scraping publik (maks 40 permintaan per menit)
+    const cache = CacheService.getScriptCache();
+    const rlKey = 'PUB_SEARCH_RL_' + Math.floor(Date.now() / 60000);
+    const rlCount = parseInt(cache.get(rlKey) || '0', 10) || 0;
+    if (rlCount >= 40) {
+      return { status: 'error', message: 'Batas pencarian publik tercapai sementara. Mohon tunggu 1 menit lalu coba lagi.' };
+    }
+    cache.put(rlKey, String(rlCount + 1), 65);
+
     const dataSheet = getOrCreateSheet(CONFIG.SHEETS.DATA);
     const lastRow = dataSheet.getLastRow();
     if (lastRow <= 1) return { status: 'success', data: [] };
@@ -2574,7 +2731,6 @@ function searchPublicData(keyword) {
     const readCols = Math.max(16, Math.min(dataSheet.getLastColumn(), 22));
     const rows = dataSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
     const key = cleanKey.toLowerCase();
-    const keyDigits = cleanKey.replace(/\D/g, '');
     const results = [];
 
     for (let i = rows.length - 1; i >= 0; i--) {
@@ -2584,17 +2740,18 @@ function searchPublicData(keyword) {
       const nip = String(r[2] || '').replace(/\D/g, '');
       const nama = String(r[3] || '').toLowerCase();
 
-      const matchId = id.includes(key);
-      const matchNip = keyDigits.length >= 4 && nip.includes(keyDigits);
-      const matchNama = nama.includes(key);
+      const matchId = isIdQuery ? (id === key) : id.includes(key);
+      const matchNip = isNipQuery && nip.includes(keyDigits);
+      const matchNama = !isNipQuery && !isIdQuery && nama.includes(key);
 
       if (matchId || matchNip || matchNama) {
         const tglSkppD = parseDateSafe(r[11]);
         const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya';
+        const stVal = String(r[10] || '').trim() || 'Menunggu Verifikasi';
         results.push({
           id: String(r[0]).trim(),
-          timestamp: formatDateId(r[1], true),
-          nip: r[2],
+          timestamp: formatDateId(r[1], false),
+          nip: maskNipPublic(r[2]),
           namaPemohon: r[3],
           statusPegawai: String(r[16] || '').trim().toUpperCase(),
           jabatan: r[4] || '',
@@ -2602,18 +2759,18 @@ function searchPublicData(keyword) {
           asalSekolah: r[6] || '',
           kategoriUtama: r[8] || '',
           urusan: r[9] || '',
-          status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
+          status: stVal,
           tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'dd/MM/yyyy') : (r[11] || ''),
           noSkpp: r[12] || '',
-          keterangan: stripDokumenUrl(r[13] || ''),
+          keterangan: sanitizePublicKeterangan(r[13] || '', stVal),
           adaKelebihanBayar: adaSts ? 'Ya' : 'Tidak',
           statusSetorSts: adaSts ? (String(r[20] || '').trim() || 'Belum Setor') : '',
           updateTerakhir: r[15] || ''
         });
-        if (results.length >= 25) break;
+        if (results.length >= 10) break;
       }
     }
-    return { status: 'success', data: results, truncated: results.length >= 25 };
+    return { status: 'success', data: results, truncated: results.length >= 10 };
   } catch (error) {
     return { status: 'error', message: 'Gagal mencari data: ' + error.message };
   }
@@ -2641,16 +2798,16 @@ function submitFeedback(token, feedbackData) {
     const tsStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     sheet.appendRow([
       "'" + tsStr,
-      String(feedbackData.peran || '-').trim() || '-',
-      String(feedbackData.unitKerja || '-').trim() || '-',
+      sanitizeSheetText(String(feedbackData.peran || '-').trim() || '-'),
+      sanitizeSheetText(String(feedbackData.unitKerja || '-').trim() || '-'),
       ratings[0],
       ratings[1],
       ratings[2],
       ratings[3],
-      String(feedbackData.fiturMembantu || '-').trim() || '-',
-      String(feedbackData.kendala || '-').trim() || '-',
-      String(feedbackData.saran || '-').trim() || '-',
-      String(feedbackData.rekomendasi || '-').trim() || '-'
+      sanitizeSheetText(String(feedbackData.fiturMembantu || '-').trim() || '-'),
+      sanitizeSheetText(String(feedbackData.kendala || '-').trim() || '-'),
+      sanitizeSheetText(String(feedbackData.saran || '-').trim() || '-'),
+      sanitizeSheetText(String(feedbackData.rekomendasi || '-').trim() || '-')
     ]);
     return { status: 'success', message: 'Terima kasih! Masukan Anda berhasil disimpan.' };
   } catch (error) {
