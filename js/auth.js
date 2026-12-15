@@ -385,7 +385,7 @@ function syncOperatorField() {
 // ============================================================
 function navigateTo(page) {
     var role = SESSION.role;
-    if ((page === 'users' || page === 'import') && role !== 'admin') {
+    if ((page === 'users' || page === 'import' || page === 'settings') && role !== 'admin') {
         showToast('Akses ditolak. Hanya admin.', 'error');
         return;
     }
@@ -410,6 +410,7 @@ function navigateTo(page) {
         case 'data': loadData(); break;
         case 'rekap': loadMonthlyRecap(); break;
         case 'users': loadUsers(); break;
+        case 'settings': loadSignatoriesPage(); break;
     }
 
     if (window.innerWidth <= 768) toggleSidebar(false);

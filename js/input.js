@@ -42,6 +42,9 @@ function populateDropdowns() {
             window.kategoriLayananMapGlobal = options.kategoriLayananMap || {};
             window.checklistSyaratMapGlobal = options.checklistSyaratMap || {};
             window.webAppUrlGlobal = options.webAppUrl || '';
+            if (options.signatories && typeof applyOfficialSignatories === 'function') {
+                applyOfficialSignatories(options.signatories, options.signatoriesUpdatedAt);
+            }
             var katKeys = Object.keys(window.kategoriLayananMapGlobal);
             ['kategoriUtama', 'filterUrusan'].forEach(function (id) {
                 var sel = document.getElementById(id);

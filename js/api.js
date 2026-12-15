@@ -195,6 +195,9 @@ function clearAppState() {
     if (usersBody) usersBody.innerHTML = '';
     if (typeof resetImportPreview === 'function') resetImportPreview();
     if (typeof updateBatchBar === 'function') updateBatchBar();
+    if (typeof applyOfficialSignatories === 'function' && typeof DEFAULT_OFFICIAL_SIGNATORIES !== 'undefined') {
+        applyOfficialSignatories(DEFAULT_OFFICIAL_SIGNATORIES, 'Default Sistem');
+    }
 }
 
 function handleUnauthorized(res) {

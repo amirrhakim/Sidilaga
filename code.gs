@@ -17,7 +17,29 @@ const CONFIG = {
     DATA: 'DATA',
     SEKOLAH: 'SEKOLAH',
     FEEDBACK: 'FEEDBACK',
-    LOG_AKTIVITAS: 'LOG_AKTIVITAS'
+    LOG_AKTIVITAS: 'LOG_AKTIVITAS',
+    PENGATURAN: 'PENGATURAN'
+  },
+  DEFAULT_SIGNATORIES: {
+    pengelolaGaji: {
+      jabatan: 'PENGELOLA GAJI',
+      nama: 'DAHLIA ISTIQMA, SE',
+      pangkat: 'Penata / III.c',
+      nip: 'NIP. 198103092012122002'
+    },
+    kasubbagKeuangan: {
+      jabatan: 'KASUBBAG KEUANGAN',
+      nama: 'FAISYAL HARTAWAN ISMA, SE, M.E',
+      pangkat: 'Penata Tingkat I / III.d',
+      nip: 'NIP. 197606262011011002'
+    },
+    sekretaris: {
+      labelAtas: 'MENGETAHUI',
+      jabatan: 'SEKRETARIS',
+      nama: 'NELLY GRACE SIPAYUNG, S.STP M.Si',
+      pangkat: 'Pembina Tingkat I / IV.b',
+      nip: 'NIP. 198403282003122001'
+    }
   },
   DATA_HEADERS: [
     'ID_Registrasi', 'Timestamp', 'NIP', 'Nama_Pegawai', 'Jabatan',
@@ -237,6 +259,8 @@ const API_ALLOWED_ACTIONS = {
   deleteUser: deleteUser,
   resetPassword: resetPassword,
   getFormOptions: getFormOptions,
+  getSignatories: getSignatories,
+  saveSignatories: saveSignatories,
   getSekolahByKabKota: getSekolahByKabKota,
   lookupNipInfo: lookupNipInfo,
   submitData: submitData,
@@ -420,6 +444,11 @@ function setupInitialSheetsManual() {
   const sekolahSheet = getOrCreateSheet(CONFIG.SHEETS.SEKOLAH);
   if (sekolahSheet.getLastRow() === 0) {
     sekolahSheet.appendRow(['Kab_Kota', 'Nama_Sekolah']);
+  }
+
+  const pengaturanSheet = getOrCreateSheet(CONFIG.SHEETS.PENGATURAN);
+  if (pengaturanSheet.getLastRow() === 0) {
+    pengaturanSheet.appendRow(['Kunci', 'Nilai', 'Update_Terakhir']);
   }
 
   ensureLogSheet();
@@ -1370,14 +1399,174 @@ function getFormOptions(token) {
   } catch (e) {
     webAppUrl = '';
   }
+  const sigConfig = getSignatoriesConfig();
   return {
     kabKotaList: CONFIG.KAB_KOTA_LIST,
     satuanKerjaMap: CONFIG.SATUAN_KERJA_MAP,
     operatorList: CONFIG.OPERATOR_LIST,
     kategoriLayananMap: CONFIG.KATEGORI_LAYANAN_MAP,
     checklistSyaratMap: CONFIG.CHECKLIST_SYARAT_MAP,
+    signatories: sigConfig.data,
+    signatoriesUpdatedAt: sigConfig.updatedAt,
     webAppUrl: webAppUrl
   };
+}
+
+// ============================================================
+// PENGATURAN PEJABAT PENANDATANGAN DINAMIS (SHEET PENGATURAN)
+// ============================================================
+function cleanSignatoryField(val, fallback, maxLen) {
+  if (val === undefined || val === null) return fallback;
+  let s = String(val).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[=+\-@]+/, '').trim();
+  if (maxLen && s.length > maxLen) s = s.slice(0, maxLen).trim();
+  return s;
+}
+
+function normalizeSignatoryNip(rawNip, fallback) {
+  if (rawNip === undefined || rawNip === null) return fallback;
+  let s = String(rawNip).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[=+\-@]+/, '').trim();
+  if (!s) return '';
+  if (/^nip\.?\s*/i.test(s)) {
+    const rest = s.replace(/^nip\.?\s*/i, '').trim();
+    return rest ? ('NIP. ' + rest) : '';
+  }
+  return 'NIP. ' + s;
+}
+
+function normalizeSignatoriesPayload(raw) {
+  const def = CONFIG.DEFAULT_SIGNATORIES;
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const pg = (src.pengelolaGaji && typeof src.pengelolaGaji === 'object') ? src.pengelolaGaji : {};
+  const kb = (src.kasubbagKeuangan && typeof src.kasubbagKeuangan === 'object') ? src.kasubbagKeuangan : {};
+  const sk = (src.sekretaris && typeof src.sekretaris === 'object') ? src.sekretaris : {};
+
+  return {
+    pengelolaGaji: {
+      jabatan: cleanSignatoryField(pg.jabatan, def.pengelolaGaji.jabatan, 80) || def.pengelolaGaji.jabatan,
+      nama: cleanSignatoryField(pg.nama, def.pengelolaGaji.nama, 120),
+      pangkat: cleanSignatoryField(pg.pangkat, def.pengelolaGaji.pangkat, 80),
+      nip: normalizeSignatoryNip(pg.nip, def.pengelolaGaji.nip)
+    },
+    kasubbagKeuangan: {
+      jabatan: cleanSignatoryField(kb.jabatan, def.kasubbagKeuangan.jabatan, 80) || def.kasubbagKeuangan.jabatan,
+      nama: cleanSignatoryField(kb.nama, def.kasubbagKeuangan.nama, 120),
+      pangkat: cleanSignatoryField(kb.pangkat, def.kasubbagKeuangan.pangkat, 80),
+      nip: normalizeSignatoryNip(kb.nip, def.kasubbagKeuangan.nip)
+    },
+    sekretaris: {
+      labelAtas: cleanSignatoryField(sk.labelAtas, def.sekretaris.labelAtas, 60) || def.sekretaris.labelAtas,
+      jabatan: cleanSignatoryField(sk.jabatan, def.sekretaris.jabatan, 80) || def.sekretaris.jabatan,
+      nama: cleanSignatoryField(sk.nama, def.sekretaris.nama, 120),
+      pangkat: cleanSignatoryField(sk.pangkat, def.sekretaris.pangkat, 80),
+      nip: normalizeSignatoryNip(sk.nip, def.sekretaris.nip)
+    }
+  };
+}
+
+function getSignatoriesConfig() {
+  const fallback = normalizeSignatoriesPayload(CONFIG.DEFAULT_SIGNATORIES);
+  try {
+    const ss = getSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEETS.PENGATURAN);
+    if (!sheet || sheet.getLastRow() <= 1) {
+      return { data: fallback, updatedAt: 'Default Sistem' };
+    }
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getDisplayValues();
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === 'SIGNATORIES_JSON') {
+        const rawJson = String(rows[i][1] || '').trim().replace(/^'/, '');
+        const updatedAt = String(rows[i][2] || '').trim() || 'Tersimpan';
+        if (rawJson) {
+          const parsed = JSON.parse(rawJson);
+          return { data: normalizeSignatoriesPayload(parsed), updatedAt: updatedAt };
+        }
+      }
+    }
+  } catch (e) {
+    Logger.log('getSignatoriesConfig error: ' + e.message);
+  }
+  return { data: fallback, updatedAt: 'Default Sistem' };
+}
+
+function getSignatories(token) {
+  const session = verifySession(token);
+  if (!session) return unauthorizedResponse();
+  const cfg = getSignatoriesConfig();
+  return {
+    status: 'success',
+    data: cfg.data,
+    updatedAt: cfg.updatedAt
+  };
+}
+
+function saveSignatories(token, sigData) {
+  const session = verifySession(token);
+  if (!session) return unauthorizedResponse();
+  if (session.role !== 'admin') {
+    return { status: 'error', message: 'Akses ditolak. Hanya admin yang dapat mengubah pejabat penandatangan.' };
+  }
+  if (!sigData || typeof sigData !== 'object') {
+    return { status: 'error', message: 'Data pejabat penandatangan tidak valid.' };
+  }
+
+  const clean = normalizeSignatoriesPayload(sigData);
+  if (!clean.pengelolaGaji.nama || !clean.kasubbagKeuangan.nama || !clean.sekretaris.nama) {
+    return { status: 'error', message: 'Nama lengkap untuk ketiga pejabat penandatangan wajib diisi.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const sheet = getOrCreateSheet(CONFIG.SHEETS.PENGATURAN);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(['Kunci', 'Nilai', 'Update_Terakhir']);
+    }
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
+    const actor = String(session.nama || session.username || 'Admin').trim();
+    const updatedLabel = nowStr + ' WIB (' + actor + ')';
+    const jsonText = sanitizeSheetText(JSON.stringify(clean));
+    const safeUpdated = sanitizeSheetText(updatedLabel);
+
+    const lastRow = sheet.getLastRow();
+    let targetRow = -1;
+    if (lastRow > 1) {
+      const keys = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (let i = 0; i < keys.length; i++) {
+        if (String(keys[i][0] || '').trim() === 'SIGNATORIES_JSON') {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 2, 1, 2).setValues([[jsonText, safeUpdated]]);
+    } else {
+      sheet.appendRow(['SIGNATORIES_JSON', jsonText, safeUpdated]);
+    }
+
+    appendAuditLogs([{
+      id: 'CONFIG-PEJABAT',
+      aksi: 'Update Pejabat Penandatangan',
+      statusLama: '-',
+      statusBaru: 'Aktif',
+      petugas: actor,
+      catatan: 'Pengelola Gaji: ' + clean.pengelolaGaji.nama + ' | Kasubbag: ' + clean.kasubbagKeuangan.nama + ' | Sekretaris: ' + clean.sekretaris.nama
+    }]);
+
+    return {
+      status: 'success',
+      data: clean,
+      updatedAt: updatedLabel,
+      message: 'Data pejabat penandatangan berhasil disimpan dan langsung diterapkan pada seluruh cetakan PDF & Excel.'
+    };
+  } catch (e) {
+    return { status: 'error', message: 'Gagal menyimpan pengaturan pejabat: ' + e.message };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getSekolahByKabKota(token, kabKota) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidilaga-v4-static-1';
+const CACHE_NAME = 'sidilaga-v4-static-2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

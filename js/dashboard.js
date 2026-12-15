@@ -736,9 +736,12 @@ function resetImportPreview() {
     parsedImportRows = [];
     var fi = document.getElementById('importFileInput');
     if (fi) fi.value = '';
-    document.getElementById('importSummaryBar').style.display = 'none';
-    document.getElementById('importPreviewContainer').style.display = 'none';
-    document.getElementById('importPreviewBody').innerHTML = '';
+    var sb = document.getElementById('importSummaryBar');
+    if (sb) sb.style.display = 'none';
+    var pc = document.getElementById('importPreviewContainer');
+    if (pc) pc.style.display = 'none';
+    var pb = document.getElementById('importPreviewBody');
+    if (pb) pb.innerHTML = '';
 }
 
 function executeSkppImport() {
@@ -1021,6 +1024,151 @@ function handleFeedbackSubmit(e) {
         })
         .withFailureHandler(function (e) { hideLoading(); showToast('Gagal: ' + e.message, 'error'); })
         .submitFeedback(SESSION.token, feedbackData);
+}
+
+// ============================================================
+// PENGATURAN PEJABAT PENANDATANGAN DINAMIS (ADMIN)
+// ============================================================
+function updateSignatoriesUpdatedBadge(label) {
+    var el = document.getElementById('sigLastUpdated');
+    if (!el) return;
+    var text = String(label || OFFICIAL_SIGNATORIES_UPDATED_AT || 'Default Sistem').trim();
+    el.innerHTML = '<span class="material-icons-round" style="font-size:15px;">history</span> Terakhir diperbarui: <strong>' + escapeHtml(text) + '</strong>';
+}
+
+function fillSignatoriesForm(sigObj) {
+    var s = cloneSignatoriesObject(sigObj || OFFICIAL_SIGNATORIES);
+    var map = {
+        sigPgJabatan: s.pengelolaGaji.jabatan,
+        sigPgNama: s.pengelolaGaji.nama,
+        sigPgPangkat: s.pengelolaGaji.pangkat,
+        sigPgNip: s.pengelolaGaji.nip,
+        sigKbJabatan: s.kasubbagKeuangan.jabatan,
+        sigKbNama: s.kasubbagKeuangan.nama,
+        sigKbPangkat: s.kasubbagKeuangan.pangkat,
+        sigKbNip: s.kasubbagKeuangan.nip,
+        sigSkLabelAtas: s.sekretaris.labelAtas,
+        sigSkJabatan: s.sekretaris.jabatan,
+        sigSkNama: s.sekretaris.nama,
+        sigSkPangkat: s.sekretaris.pangkat,
+        sigSkNip: s.sekretaris.nip
+    };
+    Object.keys(map).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = map[id];
+    });
+    renderSignatoriesPreview();
+}
+
+function readSignatoriesForm() {
+    var val = function (id) {
+        var el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+    };
+    var formatPreviewNip = function (raw) {
+        if (!raw) return '';
+        if (/^nip\.?\s*/i.test(raw)) {
+            var rest = raw.replace(/^nip\.?\s*/i, '').trim();
+            return rest ? ('NIP. ' + rest) : '';
+        }
+        return 'NIP. ' + raw;
+    };
+    return {
+        pengelolaGaji: {
+            jabatan: val('sigPgJabatan') || 'PENGELOLA GAJI',
+            nama: val('sigPgNama'),
+            pangkat: val('sigPgPangkat'),
+            nip: formatPreviewNip(val('sigPgNip'))
+        },
+        kasubbagKeuangan: {
+            jabatan: val('sigKbJabatan') || 'KASUBBAG KEUANGAN',
+            nama: val('sigKbNama'),
+            pangkat: val('sigKbPangkat'),
+            nip: formatPreviewNip(val('sigKbNip'))
+        },
+        sekretaris: {
+            labelAtas: val('sigSkLabelAtas') || 'MENGETAHUI',
+            jabatan: val('sigSkJabatan') || 'SEKRETARIS',
+            nama: val('sigSkNama'),
+            pangkat: val('sigSkPangkat'),
+            nip: formatPreviewNip(val('sigSkNip'))
+        }
+    };
+}
+
+function renderSignatoriesPreview() {
+    var box = document.getElementById('signatoriesPreviewBox');
+    if (!box) return;
+    var draft = readSignatoriesForm();
+    var tglUpper = formatTanggalIndonesiaUpper(new Date());
+    box.innerHTML = buildOfficialSignatureHtml(tglUpper, draft);
+}
+
+function loadSignatoriesPage(showNotice) {
+    if (!SESSION || !SESSION.token) return;
+    fillSignatoriesForm(OFFICIAL_SIGNATORIES);
+    updateSignatoriesUpdatedBadge(OFFICIAL_SIGNATORIES_UPDATED_AT);
+    showLoading();
+    google.script.run
+        .withSuccessHandler(function (res) {
+            hideLoading();
+            if (handleUnauthorized(res)) return;
+            if (res && res.status === 'success' && res.data) {
+                applyOfficialSignatories(res.data, res.updatedAt);
+                fillSignatoriesForm(OFFICIAL_SIGNATORIES);
+                updateSignatoriesUpdatedBadge(res.updatedAt);
+                if (showNotice) showToast('Data pejabat penandatangan disinkronkan dari server.', 'info');
+            } else {
+                showToast((res && res.message) || 'Menggunakan data pejabat saat ini.', 'warning');
+            }
+        })
+        .withFailureHandler(function (err) {
+            hideLoading();
+            showToast('Gagal memuat pengaturan pejabat: ' + err.message, 'error');
+        })
+        .getSignatories(SESSION.token);
+}
+
+function resetDefaultSignatories() {
+    fillSignatoriesForm(DEFAULT_OFFICIAL_SIGNATORIES);
+    showToast('Formulir diisi ulang dengan pejabat default. Klik "Simpan Perubahan" untuk menyimpan permanen.', 'info');
+}
+
+function handleSaveSignatories(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!SESSION || SESSION.role !== 'admin') {
+        showToast('Akses ditolak. Hanya admin yang dapat menyimpan pengaturan ini.', 'error');
+        return;
+    }
+    var payload = readSignatoriesForm();
+    if (!payload.pengelolaGaji.nama || !payload.kasubbagKeuangan.nama || !payload.sekretaris.nama) {
+        showToast('Nama lengkap ketiga pejabat penandatangan wajib diisi.', 'error');
+        return;
+    }
+
+    var btn = document.getElementById('saveSigBtn');
+    if (btn) btn.disabled = true;
+    showLoading();
+    google.script.run
+        .withSuccessHandler(function (res) {
+            hideLoading();
+            if (btn) btn.disabled = false;
+            if (handleUnauthorized(res)) return;
+            if (res && res.status === 'success') {
+                applyOfficialSignatories(res.data || payload, res.updatedAt);
+                fillSignatoriesForm(OFFICIAL_SIGNATORIES);
+                updateSignatoriesUpdatedBadge(res.updatedAt);
+                showToast(res.message || 'Pengaturan pejabat penandatangan berhasil disimpan.', 'success');
+            } else {
+                showToast((res && res.message) || 'Gagal menyimpan pengaturan pejabat.', 'error');
+            }
+        })
+        .withFailureHandler(function (err) {
+            hideLoading();
+            if (btn) btn.disabled = false;
+            showToast('Gagal menyimpan pengaturan pejabat: ' + err.message, 'error');
+        })
+        .saveSignatories(SESSION.token, payload);
 }
 
 

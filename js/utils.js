@@ -120,7 +120,7 @@ function generateQrSvgTag(text) {
     return '';
 }
 
-var OFFICIAL_SIGNATORIES = {
+var DEFAULT_OFFICIAL_SIGNATORIES = {
     pengelolaGaji: {
         jabatan: 'PENGELOLA GAJI',
         nama: 'DAHLIA ISTIQMA, SE',
@@ -141,6 +141,46 @@ var OFFICIAL_SIGNATORIES = {
         nip: 'NIP. 198403282003122001'
     }
 };
+
+function cloneSignatoriesObject(src) {
+    var def = DEFAULT_OFFICIAL_SIGNATORIES;
+    var s = (src && typeof src === 'object') ? src : {};
+    var pg = (s.pengelolaGaji && typeof s.pengelolaGaji === 'object') ? s.pengelolaGaji : {};
+    var kb = (s.kasubbagKeuangan && typeof s.kasubbagKeuangan === 'object') ? s.kasubbagKeuangan : {};
+    var sk = (s.sekretaris && typeof s.sekretaris === 'object') ? s.sekretaris : {};
+    return {
+        pengelolaGaji: {
+            jabatan: String(pg.jabatan !== undefined && pg.jabatan !== null ? pg.jabatan : def.pengelolaGaji.jabatan).trim() || def.pengelolaGaji.jabatan,
+            nama: String(pg.nama !== undefined && pg.nama !== null ? pg.nama : def.pengelolaGaji.nama).trim(),
+            pangkat: String(pg.pangkat !== undefined && pg.pangkat !== null ? pg.pangkat : def.pengelolaGaji.pangkat).trim(),
+            nip: String(pg.nip !== undefined && pg.nip !== null ? pg.nip : def.pengelolaGaji.nip).trim()
+        },
+        kasubbagKeuangan: {
+            jabatan: String(kb.jabatan !== undefined && kb.jabatan !== null ? kb.jabatan : def.kasubbagKeuangan.jabatan).trim() || def.kasubbagKeuangan.jabatan,
+            nama: String(kb.nama !== undefined && kb.nama !== null ? kb.nama : def.kasubbagKeuangan.nama).trim(),
+            pangkat: String(kb.pangkat !== undefined && kb.pangkat !== null ? kb.pangkat : def.kasubbagKeuangan.pangkat).trim(),
+            nip: String(kb.nip !== undefined && kb.nip !== null ? kb.nip : def.kasubbagKeuangan.nip).trim()
+        },
+        sekretaris: {
+            labelAtas: String(sk.labelAtas !== undefined && sk.labelAtas !== null ? sk.labelAtas : def.sekretaris.labelAtas).trim() || def.sekretaris.labelAtas,
+            jabatan: String(sk.jabatan !== undefined && sk.jabatan !== null ? sk.jabatan : def.sekretaris.jabatan).trim() || def.sekretaris.jabatan,
+            nama: String(sk.nama !== undefined && sk.nama !== null ? sk.nama : def.sekretaris.nama).trim(),
+            pangkat: String(sk.pangkat !== undefined && sk.pangkat !== null ? sk.pangkat : def.sekretaris.pangkat).trim(),
+            nip: String(sk.nip !== undefined && sk.nip !== null ? sk.nip : def.sekretaris.nip).trim()
+        }
+    };
+}
+
+var OFFICIAL_SIGNATORIES = cloneSignatoriesObject(DEFAULT_OFFICIAL_SIGNATORIES);
+var OFFICIAL_SIGNATORIES_UPDATED_AT = 'Default Sistem';
+
+function applyOfficialSignatories(sigObj, updatedAt) {
+    OFFICIAL_SIGNATORIES = cloneSignatoriesObject(sigObj);
+    if (updatedAt !== undefined && updatedAt !== null && String(updatedAt).trim()) {
+        OFFICIAL_SIGNATORIES_UPDATED_AT = String(updatedAt).trim();
+    }
+    return OFFICIAL_SIGNATORIES;
+}
 
 var NAMA_BULAN_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -276,8 +316,8 @@ function getOfficialSignatureCss() {
         '.ba-rank, .ba-nip { font-size: 11px; line-height: 1.35; }';
 }
 
-function buildOfficialSignatureHtml(tglUpper) {
-    var s = OFFICIAL_SIGNATORIES;
+function buildOfficialSignatureHtml(tglUpper, overrideSignatories) {
+    var s = overrideSignatories || OFFICIAL_SIGNATORIES;
     return '<div class="ba-sign-wrap">' +
         '<div class="ba-date">MEDAN, ' + escapeHtml(tglUpper) + '</div>' +
         '<div class="ba-top-grid">' +

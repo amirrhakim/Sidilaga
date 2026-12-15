@@ -188,6 +188,9 @@
                 <div class="nav-item admin-only" onclick="navigateTo('users')" data-page="users">
                     <span class="material-icons-round">manage_accounts</span> Kelola User
                 </div>
+                <div class="nav-item admin-only" onclick="navigateTo('settings')" data-page="settings">
+                    <span class="material-icons-round">badge</span> Pengaturan Pejabat
+                </div>
 
                 <div class="nav-label" style="margin-top: 8px;">Evaluasi</div>
                 <div class="nav-item" onclick="navigateTo('feedback')" data-page="feedback">
@@ -1079,6 +1082,150 @@
                             Kirim Masukan</button>
                     </div>
                 </form>
+            </section>
+
+            <!-- ======== PENGATURAN PEJABAT PENANDATANGAN (ADMIN) ======== -->
+            <section class="page-section" id="page-settings">
+                <div class="page-header">
+                    <div>
+                        <h2>Pengaturan Pejabat Penandatangan</h2>
+                        <p>Ubah nama, jabatan, pangkat/golongan, dan NIP pejabat Berita Acara secara dinamis saat terjadi mutasi/rotasi — langsung berlaku di seluruh cetakan PDF &amp; Excel.</p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span class="sig-updated-pill" id="sigLastUpdated">
+                            <span class="material-icons-round" style="font-size:15px;">history</span> Terakhir diperbarui: <strong>Default Sistem</strong>
+                        </span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="loadSignatoriesPage(true)">
+                            <span class="material-icons-round">refresh</span> Sinkronkan
+                        </button>
+                    </div>
+                </div>
+
+                <form id="signatoriesForm" onsubmit="handleSaveSignatories(event); return false;">
+                    <div class="sig-cards-grid">
+                        <!-- Pejabat 1: Pengelola Gaji (Kiri) -->
+                        <div class="sig-card">
+                            <div class="sig-card-head">
+                                <div class="sig-card-badge"><span class="material-icons-round">assignment_ind</span></div>
+                                <div>
+                                    <h3 class="sig-card-title">1. Penandatangan Kiri</h3>
+                                    <p class="sig-card-sub">Default: Pengelola Gaji Subbagian Keuangan</p>
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Jabatan pada Berita Acara *</label>
+                                <input type="text" class="form-control" id="sigPgJabatan" placeholder="Contoh: PENGELOLA GAJI"
+                                    oninput="renderSignatoriesPreview()" required maxlength="80" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Nama Lengkap &amp; Gelar *</label>
+                                <input type="text" class="form-control" id="sigPgNama" placeholder="Contoh: DAHLIA ISTIQMA, SE"
+                                    oninput="renderSignatoriesPreview()" required maxlength="120" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Pangkat / Golongan</label>
+                                <input type="text" class="form-control" id="sigPgPangkat" placeholder="Contoh: Penata / III.c"
+                                    oninput="renderSignatoriesPreview()" maxlength="80" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>NIP</label>
+                                <input type="text" class="form-control" id="sigPgNip" placeholder="Contoh: NIP. 198103092012122002"
+                                    oninput="renderSignatoriesPreview()" maxlength="40" />
+                            </div>
+                        </div>
+
+                        <!-- Pejabat 2: Kasubbag Keuangan (Kanan) -->
+                        <div class="sig-card">
+                            <div class="sig-card-head">
+                                <div class="sig-card-badge"><span class="material-icons-round">account_balance</span></div>
+                                <div>
+                                    <h3 class="sig-card-title">2. Penandatangan Kanan</h3>
+                                    <p class="sig-card-sub">Default: Kepala Subbagian Keuangan</p>
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Jabatan pada Berita Acara *</label>
+                                <input type="text" class="form-control" id="sigKbJabatan" placeholder="Contoh: KASUBBAG KEUANGAN"
+                                    oninput="renderSignatoriesPreview()" required maxlength="80" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Nama Lengkap &amp; Gelar *</label>
+                                <input type="text" class="form-control" id="sigKbNama" placeholder="Contoh: FAISYAL HARTAWAN ISMA, SE, M.E"
+                                    oninput="renderSignatoriesPreview()" required maxlength="120" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label>Pangkat / Golongan</label>
+                                <input type="text" class="form-control" id="sigKbPangkat" placeholder="Contoh: Penata Tingkat I / III.d"
+                                    oninput="renderSignatoriesPreview()" maxlength="80" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>NIP</label>
+                                <input type="text" class="form-control" id="sigKbNip" placeholder="Contoh: NIP. 197606262011011002"
+                                    oninput="renderSignatoriesPreview()" maxlength="40" />
+                            </div>
+                        </div>
+
+                        <!-- Pejabat 3: Mengetahui / Sekretaris (Tengah Bawah) -->
+                        <div class="sig-card sig-card-full">
+                            <div class="sig-card-head">
+                                <div class="sig-card-badge"><span class="material-icons-round">verified_user</span></div>
+                                <div>
+                                    <h3 class="sig-card-title">3. Pejabat Mengetahui (Tengah Bawah)</h3>
+                                    <p class="sig-card-sub">Default: Sekretaris Dinas Pendidikan Provinsi Sumatera Utara</p>
+                                </div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Teks Pembuka (Baris Atas) *</label>
+                                    <input type="text" class="form-control" id="sigSkLabelAtas" placeholder="Contoh: MENGETAHUI"
+                                        oninput="renderSignatoriesPreview()" required maxlength="60" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Jabatan *</label>
+                                    <input type="text" class="form-control" id="sigSkJabatan" placeholder="Contoh: SEKRETARIS atau Plt. SEKRETARIS"
+                                        oninput="renderSignatoriesPreview()" required maxlength="80" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Nama Lengkap &amp; Gelar *</label>
+                                    <input type="text" class="form-control" id="sigSkNama" placeholder="Contoh: NELLY GRACE SIPAYUNG, S.STP M.Si"
+                                        oninput="renderSignatoriesPreview()" required maxlength="120" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Pangkat / Golongan</label>
+                                    <input type="text" class="form-control" id="sigSkPangkat" placeholder="Contoh: Pembina Tingkat I / IV.b"
+                                        oninput="renderSignatoriesPreview()" maxlength="80" />
+                                </div>
+                                <div class="form-group full-width">
+                                    <label>NIP</label>
+                                    <input type="text" class="form-control" id="sigSkNip" placeholder="Contoh: NIP. 198403282003122001"
+                                        oninput="renderSignatoriesPreview()" maxlength="40" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:22px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary" onclick="resetDefaultSignatories()">
+                            <span class="material-icons-round">restart_alt</span> Kembalikan Default
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="saveSigBtn">
+                            <span class="material-icons-round">save</span> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Pratinjau Langsung Blok Tanda Tangan Berita Acara -->
+                <div class="glass-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                        <div>
+                            <h3 style="font-size:15px;font-weight:700;color:var(--accent-blue);margin:0 0 2px 0;display:flex;align-items:center;gap:8px;">
+                                <span class="material-icons-round" style="font-size:20px;">preview</span> Pratinjau Langsung Blok Tanda Tangan Berita Acara
+                            </h3>
+                            <p style="font-size:12px;color:var(--text-muted);margin:0;">Tampilan ini identik dengan bagian pengesahan pada PDF &amp; Excel Rekap Bulanan, Tahunan, dan Per Kategori Layanan.</p>
+                        </div>
+                    </div>
+                    <div class="ba-preview-paper" id="signatoriesPreviewBox"></div>
+                </div>
             </section>
 
         </main>
