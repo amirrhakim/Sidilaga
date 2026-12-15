@@ -1099,9 +1099,15 @@ function readSignatoriesForm() {
 function renderSignatoriesPreview() {
     var box = document.getElementById('signatoriesPreviewBox');
     if (!box) return;
-    var draft = readSignatoriesForm();
-    var tglUpper = formatTanggalIndonesiaUpper(new Date());
-    box.innerHTML = buildOfficialSignatureHtml(tglUpper, draft);
+    try {
+        var draft = readSignatoriesForm();
+        var tglUpper = typeof formatTanggalIndonesiaUpper === 'function'
+            ? formatTanggalIndonesiaUpper(new Date())
+            : new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+        box.innerHTML = buildOfficialSignatureHtml(tglUpper, draft);
+    } catch (err) {
+        console.warn('renderSignatoriesPreview warning:', err);
+    }
 }
 
 function loadSignatoriesPage(showNotice) {

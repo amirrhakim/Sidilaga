@@ -1,18 +1,18 @@
-const CACHE_NAME = 'sidilaga-v4-static-2';
+const CACHE_NAME = 'sidilaga-v4-static-3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/css/styles.css',
+  '/css/styles.css?v=4.2.1',
   '/assets/logo-sumut.png',
   '/assets/logo-disdik.png',
-  '/js/api.js',
-  '/js/utils.js',
-  '/js/auth.js',
-  '/js/input.js',
-  '/js/data.js',
-  '/js/rekap.js',
-  '/js/dashboard.js'
+  '/js/api.js?v=4.2.1',
+  '/js/utils.js?v=4.2.1',
+  '/js/auth.js?v=4.2.1',
+  '/js/input.js?v=4.2.1',
+  '/js/data.js?v=4.2.1',
+  '/js/rekap.js?v=4.2.1',
+  '/js/dashboard.js?v=4.2.1'
 ];
 
 self.addEventListener('install', function (event) {
@@ -41,9 +41,9 @@ self.addEventListener('fetch', function (event) {
   // Hanya cache aset same-origin; jangan ganggu panggilan GAS API atau CDN eksternal
   if (url.origin !== self.location.origin) return;
 
-  // Network-first untuk HTML/JS/CSS agar update selalu cepat, fallback ke cache saat offline
+  // Network-first (bypass HTTP disk cache) untuk HTML/JS/CSS agar update selalu instan, fallback ke cache saat offline
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then(function (resp) {
         if (resp && resp.status === 200 && resp.type === 'basic') {
           const clone = resp.clone();

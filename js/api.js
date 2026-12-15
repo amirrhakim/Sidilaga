@@ -97,10 +97,15 @@ const IS_GAS_NATIVE = (typeof google !== 'undefined' && google.script && google.
 // ============================================================
 // GLOBAL ERROR HANDLER & KEYBOARD SHORTCUTS
 // ============================================================
+var _lastGlobalErrorToastAt = 0;
 window.onerror = function (msg, url, line, col, error) {
     console.error('SIDILAGA Runtime Error:', msg, 'at line', line, error);
     try {
-        showToast('Terjadi kendala tak terduga pada halaman. Silakan muat ulang jika diperlukan.', 'error');
+        var now = Date.now();
+        if (now - _lastGlobalErrorToastAt > 5000) {
+            _lastGlobalErrorToastAt = now;
+            showToast('Terjadi kendala tak terduga pada halaman. Silakan muat ulang (Ctrl+F5) jika diperlukan.', 'error');
+        }
     } catch (e) { /* abaikan jika DOM belum siap */ }
     return false;
 };
