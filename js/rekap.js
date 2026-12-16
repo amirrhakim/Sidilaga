@@ -400,7 +400,7 @@ function buildAnnualRecap(tahun) {
             else if (katName === 'Perubahan Data Gaji') wObj.perubahan++;
             else if (katName === 'Kekurangan & Gaji Susulan') wObj.kekurangan++;
             else if (katName === 'Administrasi Gaji') wObj.administrasi++;
-            if (String(e.status || '').trim().toLowerCase() === 'selesai') wObj.selesai++;
+            if (isEntrySelesai(e)) wObj.selesai++;
         });
     }
 
@@ -605,13 +605,13 @@ function appendExcelBeritaAcaraSignature(aoa, merges, totalCols, tglBaUpper) {
 
     var makeRow = function (leftText, rightText) {
         var row = new Array(totalCols).fill('');
-        if (leftText) row[0] = leftText;
-        if (rightText) row[rightStart] = rightText;
+        if (leftText) row[0] = sanitizeExcelCell(leftText);
+        if (rightText) row[rightStart] = sanitizeExcelCell(rightText);
         return row;
     };
     var makeCenterRow = function (text) {
         var row = new Array(totalCols).fill('');
-        row[0] = text || '';
+        row[0] = text ? sanitizeExcelCell(text) : '';
         return row;
     };
 
@@ -744,7 +744,7 @@ function exportAnnualExcel(tahun) {
         { s: { r: 1, c: 0 }, e: { r: 1, c: 15 } }
     ];
     annual.serviceMatrix.forEach(function (row, idx) {
-        s2Aoa.push([idx + 1, row.kategori, row.layanan].concat(row.counts).concat([row.total]));
+        s2Aoa.push([idx + 1, sanitizeExcelCell(row.kategori), sanitizeExcelCell(row.layanan)].concat(row.counts).concat([row.total]));
     });
     s2Aoa.push(['', '', 'TOTAL KESELURUHAN'].concat(annual.serviceColTotals).concat([annual.totals.total]));
 
@@ -772,7 +772,7 @@ function exportAnnualExcel(tahun) {
     ];
     annual.wilayahSummary.forEach(function (w, idx) {
         s3Aoa.push([
-            idx + 1, w.satuanKerja, w.total, w.skpp, w.perubahan,
+            idx + 1, sanitizeExcelCell(w.satuanKerja), w.total, w.skpp, w.perubahan,
             w.kekurangan, w.administrasi, w.selesai, w.total > 0 ? (w.persenSelesai + '%') : '0%'
         ]);
     });
@@ -875,6 +875,7 @@ function printAnnualRecap(tahun) {
     html += '.summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; justify-content: center; }';
     html += '.summary div { padding: 5px 11px; border: 1px solid #888; border-radius: 4px; font-size: 10.5px; background: #f8fafc; }';
     html += 'table { width: 100%; border-collapse: collapse; font-size: 10px; }';
+    html += 'thead { display: table-header-group; } tr { page-break-inside: avoid; break-inside: avoid; }';
     html += 'th, td { border: 1px solid #444; padding: 4.5px 6px; text-align: center; }';
     html += 'th { background: #1a237e; color: #fff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
     html += 'td.left, th.left { text-align: left; }';
@@ -1152,9 +1153,9 @@ function exportServiceRecapExcel(scope, key) {
     bd.groups.forEach(function (g) {
         g.services.forEach(function (s) {
             no++;
-            aoa1.push([no, g.kategori, s.layanan].concat(dataCols(s)));
+            aoa1.push([no, sanitizeExcelCell(g.kategori), sanitizeExcelCell(s.layanan)].concat(dataCols(s)));
         });
-        aoa1.push(['', 'SUBTOTAL ' + g.kategori.toUpperCase(), ''].concat(dataCols(g.subtotal)));
+        aoa1.push(['', 'SUBTOTAL ' + sanitizeExcelCell(g.kategori.toUpperCase()), ''].concat(dataCols(g.subtotal)));
     });
     aoa1.push(['', 'TOTAL KESELURUHAN', ''].concat(dataCols(bd.grand)));
     appendExcelBeritaAcaraSignature(aoa1, merges1, cols1, ctx.tglBaUpper);
@@ -1168,7 +1169,7 @@ function exportServiceRecapExcel(scope, key) {
     var merges2 = [0, 1, 2].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: cols2 - 1 } }; });
     aoa2.push(['NO', 'KATEGORI LAYANAN'].concat(headerTail()));
     bd.groups.forEach(function (g, i) {
-        aoa2.push([i + 1, g.kategori].concat(dataCols(g.subtotal)));
+        aoa2.push([i + 1, sanitizeExcelCell(g.kategori)].concat(dataCols(g.subtotal)));
     });
     aoa2.push(['', 'TOTAL KESELURUHAN'].concat(dataCols(bd.grand)));
     appendExcelBeritaAcaraSignature(aoa2, merges2, cols2, ctx.tglBaUpper);
@@ -1533,6 +1534,7 @@ function printMonthRecap(bulan) {
     html += '.summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; justify-content: center; font-family: Arial, sans-serif; }';
     html += '.summary div { padding: 5px 10px; border: 1px solid #888; border-radius: 4px; font-size: 10.5px; }';
     html += 'table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 9.5px; }';
+    html += 'thead { display: table-header-group; } tr { page-break-inside: avoid; break-inside: avoid; }';
     html += 'th, td { border: 1px solid #444; padding: 4.5px 6px; text-align: left; }';
     html += 'th { background: #1a237e; color: #fff; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
     html += 'tr:nth-child(even) td { background: #f8f9fa; -webkit-print-color-adjust: exact; print-color-adjust: exact; }';

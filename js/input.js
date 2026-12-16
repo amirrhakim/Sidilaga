@@ -762,6 +762,12 @@ function handleSubmit(e) {
         var fileInput = document.getElementById('dokumenUpload');
         if (fileInput.files && fileInput.files.length > 0) {
             var file = fileInput.files[0];
+            var extM = String(file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+            var ext = extM ? extM[1] : '';
+            if (['pdf', 'jpg', 'jpeg', 'png', 'webp'].indexOf(ext) === -1) {
+                showToast('Format file tidak didukung. Unggah file PDF, JPG, PNG, atau WEBP.', 'error');
+                return;
+            }
             var MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
             if (file.size > MAX_FILE_BYTES) {
                 showToast('Ukuran file terlalu besar (maksimal 5 MB). Silakan kompres file terlebih dahulu.', 'error');

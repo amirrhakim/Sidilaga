@@ -1911,7 +1911,7 @@ function getAllData(token, tahunFilter) {
       const rawKet = r[13] || '';
       const dokUrl = extractDokumenUrl(rawKet);
       const cleanKet = stripDokumenUrl(rawKet);
-      const status = String(r[10] || '').trim() || 'Menunggu Verifikasi';
+      const status = normalizeStatusValue(r[10]);
       const sla = evaluasiSLA(r[1], status);
       const wil = resolveWilayah(r[5], r[6], sekolahMap);
       const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya' ? 'Ya' : 'Tidak';
@@ -2008,7 +2008,7 @@ function updateDataStatus(token, dataId, newStatus, keterangan, tglSkpp, noSkpp,
             const stSetor = adaSts === 'Ya'
               ? (String(extraMeta.statusSetorSts || '').trim() === 'Sudah Setor' ? 'Sudah Setor' : 'Belum Setor')
               : '';
-            dataSheet.getRange(rowNum, 18, 1, 4).setValues([[adaSts, nomSts || '', noSts, stSetor]]);
+            dataSheet.getRange(rowNum, 18, 1, 4).setValues([[adaSts, nomSts || '', sanitizeSheetText(noSts), stSetor]]);
             if (adaSts === 'Ya') logExtras.push(`STS: ${stSetor}${noSts ? ' (' + noSts + ')' : ''}`);
           }
           if (extraMeta.checklistDokumen !== undefined) {
@@ -2016,7 +2016,7 @@ function updateDataStatus(token, dataId, newStatus, keterangan, tglSkpp, noSkpp,
           }
         }
 
-        dataSheet.getRange(rowNum, 16).setValue(`${session.nama} (${nowStr})`);
+        dataSheet.getRange(rowNum, 16).setValue(sanitizeSheetText(`${session.nama} (${nowStr})`));
 
         const cleanKetLog = stripDokumenUrl(keterangan || '');
         if (noSkpp) logExtras.push(`SKPP: ${String(noSkpp).trim()}`);
@@ -2048,7 +2048,7 @@ function editData(token, dataId, updatedData) {
 
   const allowedRoles = ['admin', 'staf', 'verifikator'];
   if (!allowedRoles.includes(session.role)) {
-    return { status: 'error', message: 'Akses ditolak. Pimpinan tidak dapat mengubah data.' };
+    return { status: 'error', message: 'Akses ditolak. Role Anda tidak memiliki izin mengubah data.' };
   }
 
   if (!dataId || !updatedData) {
@@ -2121,7 +2121,7 @@ function editData(token, dataId, updatedData) {
           sanitizeSheetText(updatedData.noSkpp || ''),
           sanitizeSheetText(ketMerged)
         ]]);
-        dataSheet.getRange(rowNum, 16).setValue(`${session.nama} (${nowStr}) [Edit]`);
+        dataSheet.getRange(rowNum, 16).setValue(sanitizeSheetText(`${session.nama} (${nowStr}) [Edit]`));
 
         // Update kolom Q..U (Status Pegawai & STS)
         const statusPegRaw = String(updatedData.statusPegawai || '').trim().toUpperCase();
@@ -2136,7 +2136,7 @@ function editData(token, dataId, updatedData) {
           statusPegawai,
           adaSts,
           nomSts || '',
-          noSts,
+          sanitizeSheetText(noSts),
           stSetor
         ]]);
 
@@ -2193,7 +2193,7 @@ function batchUpdateStatus(token, idList, newStatus) {
     const now = new Date();
     const nowStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm');
     const tsFull = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
-    const auditVal = `${session.nama} (${nowStr})`;
+    const auditVal = sanitizeSheetText(`${session.nama} (${nowStr})`);
 
     let updatedCount = 0;
     const logEntries = [];
@@ -2519,6 +2519,8 @@ function importSkppBatch(token, rowsData, options) {
       const wil = resolveWilayah(item.kabKota, item.asalSekolah, sekolahMap);
       const kabClean = wil.kabKota;
 
+      const stPegRaw = String(item.statusPegawai || '').trim().toUpperCase();
+      const stPegClean = (stPegRaw === 'PNS' || stPegRaw === 'PPPK') ? stPegRaw : '';
       toInsert.push([
         id,                                               // A: ID_Registrasi
         "'" + timestampStr,                               // B: Timestamp (Plain Text)
@@ -2536,7 +2538,7 @@ function importSkppBatch(token, rowsData, options) {
         sanitizeSheetText(item.keterangan || ''),         // N: Keterangan
         sanitizeSheetText(opLabel),                       // O: Operator_Input
         sanitizeSheetText(auditLabel),                    // P: Update_Terakhir
-        String(item.statusPegawai || '').trim().toUpperCase(), // Q: Status_Pegawai
+        stPegClean,                                       // Q: Status_Pegawai (hanya PNS / PPPK / kosong)
         'Tidak',                                          // R: Ada_Kelebihan_Bayar
         '',                                               // S: Nominal_Kelebihan_Bayar
         '',                                               // T: Nomor_STS
@@ -2548,6 +2550,15 @@ function importSkppBatch(token, rowsData, options) {
     if (toInsert.length > 0) {
       dataSheet.getRange(lastRow + 1, 1, toInsert.length, 22).setValues(toInsert);
       props.setProperty('SIDILAGA_LAST_SEQ', String(lastSeq));
+      appendAuditLogs([{
+        timestamp: Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss'),
+        id: 'SYSTEM-IMPORT',
+        aksi: 'Import Excel SKPP',
+        statusLama: '-',
+        statusBaru: defaultStatus,
+        petugas: session.nama || session.username,
+        catatan: `${toInsert.length} berkas berhasil diimpor (${skippedDuplicate} duplikat dilewati, ${skippedInvalid} tidak valid)`
+      }]);
     }
 
     return {
@@ -2606,7 +2617,7 @@ function repairExistingData(token) {
         rowChanged = true;
       }
 
-      // 2. Rapikan Tgl_SKPP (Kolom L) & Timestamp (Kolom B) menjadi format seragam dd/MM/yyyy
+      // 2. Rapikan Tgl_SKPP (Kolom L) & Timestamp (Kolom B) menjadi teks dd/MM/yyyy (selalu pertahankan prefiks "'" agar tidak dikonversi jadi Date US oleh Sheets!)
       const rawSkpp = row[11];
       const dispSkpp = String(disp[11] || '').trim();
       let fmtSkpp = '';
@@ -2614,26 +2625,32 @@ function repairExistingData(token) {
         const parsedSkpp = parseDateSafe(rawSkpp !== '' ? rawSkpp : dispSkpp);
         if (parsedSkpp) {
           fmtSkpp = Utilities.formatDate(parsedSkpp, 'Asia/Jakarta', 'dd/MM/yyyy');
+          newRow[11] = "'" + fmtSkpp;
           if (dispSkpp !== fmtSkpp) {
-            newRow[11] = "'" + fmtSkpp;
             dateFixedInRow = true;
             rowChanged = true;
           }
+        } else {
+          newRow[11] = "'" + dispSkpp;
         }
       }
       const dispTsFull = String(disp[1] || '').trim();
       if (String(disp[14] || '').indexOf('Import Excel') === 0 && fmtSkpp) {
+        newRow[1] = "'" + fmtSkpp;
         if (dispTsFull !== fmtSkpp) {
-          newRow[1] = "'" + fmtSkpp;
           dateFixedInRow = true;
           rowChanged = true;
         }
       } else if (dispTsFull) {
         const fmtTs = formatDateId(row[1] !== '' ? row[1] : dispTsFull, true);
-        if (fmtTs && dispTsFull !== fmtTs) {
+        if (fmtTs) {
           newRow[1] = "'" + fmtTs;
-          dateFixedInRow = true;
-          rowChanged = true;
+          if (dispTsFull !== fmtTs) {
+            dateFixedInRow = true;
+            rowChanged = true;
+          }
+        } else {
+          newRow[1] = "'" + dispTsFull;
         }
       }
       if (dateFixedInRow) fixedDate++;
@@ -2651,9 +2668,14 @@ function repairExistingData(token) {
         }
       }
 
-      // Pertahankan NIP & No_HP sebagai teks
+      // Pertahankan NIP & No_HP sebagai teks dan sanitasi kolom teks lain dari formula
       if (disp[2]) newRow[2] = "'" + String(disp[2]).replace(/\D/g, '');
       if (disp[7]) newRow[7] = "'" + String(disp[7]).trim();
+      [3, 4, 5, 6, 12, 13, 14, 15].forEach(cIdx => {
+        if (typeof newRow[cIdx] === 'string' && newRow[cIdx]) {
+          newRow[cIdx] = sanitizeSheetText(newRow[cIdx]);
+        }
+      });
 
       if (rowChanged) changedAnyRow++;
       return newRow;
@@ -2871,7 +2893,7 @@ function getMonthlyRecapData(token) {
         statusPegawai: String(r[16] || '').trim().toUpperCase(),
         kabKota: wil.kabKota,
         satuanKerja: wil.satuanKerja, unitKerja: r[6],
-        kategoriUtama: kat, urusan: r[9], status: String(r[10] || '').trim() || 'Menunggu Verifikasi',
+        kategoriUtama: kat, urusan: r[9], status: normalizeStatusValue(r[10]),
         tglSkpp: tglSkppD ? Utilities.formatDate(tglSkppD, 'Asia/Jakarta', 'dd/MM/yyyy') : String(r[11] || '').trim(),
         noSkpp: r[12] || '',
         keterangan: stripDokumenUrl(r[13] || ''),
@@ -2936,7 +2958,7 @@ function searchPublicData(keyword) {
       if (matchId || matchNip || matchNama) {
         const tglSkppD = parseDateSafe(r[11]);
         const adaSts = String(r[17] || '').trim().toLowerCase() === 'ya';
-        const stVal = String(r[10] || '').trim() || 'Menunggu Verifikasi';
+        const stVal = normalizeStatusValue(r[10]);
         results.push({
           id: String(r[0]).trim(),
           timestamp: formatDateId(r[1], false),
@@ -2984,6 +3006,13 @@ function submitFeedback(token, feedbackData) {
   try {
     lock.waitLock(10000);
     const sheet = getOrCreateSheet(CONFIG.SHEETS.FEEDBACK);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        'Timestamp', 'Peran', 'Unit_Kerja', 'Kemudahan_Akses', 'Tampilan_UI',
+        'Fitur_Pelacakan', 'Kecepatan_Sistem', 'Fitur_Membantu',
+        'Kendala', 'Saran', 'Rekomendasi'
+      ]);
+    }
     const tsStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     sheet.appendRow([
       "'" + tsStr,

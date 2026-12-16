@@ -152,17 +152,21 @@ function applyFilters() {
             if (effSla === 'kritis' && item.slaLevel !== 'kritis') return false;
         }
         if (dateFrom || dateTo) {
-            var itemDate = parseTimestampDate(item.timestamp);
-            if (!itemDate) return false;
-            if (dateFrom) {
-                var fromDate = parseTimestampDate(dateFrom);
-                if (fromDate && itemDate < fromDate) return false;
-            }
-            if (dateTo) {
-                var toDate = parseTimestampDate(dateTo);
-                if (toDate) {
-                    toDate.setHours(23, 59, 59, 999);
-                    if (itemDate > toDate) return false;
+            var fromValid = dateFrom && (isValidDateId(dateFrom) || /^\d{4}-\d{2}-\d{2}$/.test(dateFrom));
+            var toValid = dateTo && (isValidDateId(dateTo) || /^\d{4}-\d{2}-\d{2}$/.test(dateTo));
+            if (fromValid || toValid) {
+                var itemDate = parseTimestampDate(item.timestamp);
+                if (!itemDate) return false;
+                if (fromValid) {
+                    var fromDate = parseTimestampDate(dateFrom);
+                    if (fromDate && itemDate < fromDate) return false;
+                }
+                if (toValid) {
+                    var toDate = parseTimestampDate(dateTo);
+                    if (toDate) {
+                        toDate.setHours(23, 59, 59, 999);
+                        if (itemDate > toDate) return false;
+                    }
                 }
             }
         }
@@ -556,8 +560,8 @@ function showDetail(idx, start) {
     var content = document.getElementById('detailModalContent');
 
     var dokLink = '-';
-    if (item.dokumenUrl && item.dokumenUrl.indexOf('http') === 0) {
-        dokLink = '<a href="' + escapeHtml(item.dokumenUrl) + '" target="_blank" style="color:var(--accent-blue);text-decoration:none;font-weight:500;"><span class="material-icons-round" style="font-size:14px;vertical-align:middle;">description</span> Lihat Dokumen</a>';
+    if (item.dokumenUrl && /^https?:\/\//i.test(item.dokumenUrl)) {
+        dokLink = '<a href="' + escapeHtml(item.dokumenUrl) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent-blue);text-decoration:none;font-weight:500;"><span class="material-icons-round" style="font-size:14px;vertical-align:middle;">description</span> Lihat Dokumen</a>';
     }
 
     var ketBlock = '';
@@ -741,7 +745,7 @@ function openEditDataModal(idx, start) {
     document.getElementById('editUnitKerja').value = item.unitKerja || '';
     document.getElementById('editKategoriUtama').value = item.kategoriUtama || '';
     onEditKategoriChange(item.urusan || '');
-    document.getElementById('editStatus').value = item.status || 'Menunggu Verifikasi';
+    document.getElementById('editStatus').value = normalizeStatusClient(item.status);
     document.getElementById('editTglSkpp').value = formatDateToId(item.tglSkpp, false);
     document.getElementById('editNoSkpp').value = item.noSkpp || '';
     if (document.getElementById('editAdaKelebihanBayar')) {
@@ -765,6 +769,12 @@ function closeEditDataModal() {
 function confirmEditData(e) {
     if (e) e.preventDefault();
     if (!pendingEditId) return;
+    var editNama = document.getElementById('editNamaPemohon').value.trim();
+    if (!editNama) {
+        showToast('Nama pemohon wajib diisi.', 'error');
+        document.getElementById('editNamaPemohon').focus();
+        return;
+    }
     var nipDigits = String(document.getElementById('editNip').value || '').replace(/\D/g, '');
     if (nipDigits.length !== 18) {
         showToast('NIP harus terdiri dari tepat 18 digit angka.', 'error');
@@ -784,7 +794,7 @@ function confirmEditData(e) {
         return;
     }
     var payload = {
-        namaPemohon: document.getElementById('editNamaPemohon').value.trim(),
+        namaPemohon: editNama,
         nip: nipDigits,
         statusPegawai: document.getElementById('editStatusPegawai') ? document.getElementById('editStatusPegawai').value : '',
         jabatan: document.getElementById('editJabatan').value.trim(),
@@ -804,13 +814,16 @@ function confirmEditData(e) {
         keterangan: document.getElementById('editKeterangan').value.trim()
     };
     var targetId = pendingEditId;
-    closeEditDataModal();
+    var saveBtn = document.getElementById('btnSaveEditData');
+    if (saveBtn) saveBtn.disabled = true;
     showLoading();
     google.script.run
         .withSuccessHandler(function (res) {
             hideLoading();
+            if (saveBtn) saveBtn.disabled = false;
             if (handleUnauthorized(res)) return;
             if (res && res.status === 'success') {
+                closeEditDataModal();
                 invalidateClientCache('all');
                 showToast(res.message, 'success');
                 loadData(true);
@@ -820,6 +833,7 @@ function confirmEditData(e) {
         })
         .withFailureHandler(function (err) {
             hideLoading();
+            if (saveBtn) saveBtn.disabled = false;
             showToast('Gagal menyimpan perubahan: ' + err.message, 'error');
         })
         .editData(SESSION.token, targetId, payload);
@@ -850,7 +864,7 @@ function openUpdateStatusModal(idx, start) {
     var showSkpp = isServiceSkppType(item);
 
     document.getElementById('upStatusDataId').textContent = item.id + ' — ' + item.namaPemohon;
-    document.getElementById('upStatusSelect').value = item.status || 'Menunggu Verifikasi';
+    document.getElementById('upStatusSelect').value = normalizeStatusClient(item.status);
     document.getElementById('upTglSkpp').value = formatDateToId(item.tglSkpp, false);
     document.getElementById('upNoSkpp').value = item.noSkpp || '';
     document.getElementById('upKeterangan').value = item.keterangan || '';
@@ -904,19 +918,22 @@ function confirmUpdateStatus() {
         tglSkpp: tglSkpp,
         noSkpp: noSkpp
     }) : null;
-    closeUpdateStatusModal();
     handleStatusChange(dataId, newStatus, ket, tglSkpp, noSkpp, extraMeta, waPreviewItem);
 }
 
 function handleStatusChange(id, newStatus, keterangan, tglSkpp, noSkpp, extraMeta, waItem) {
     if (!newStatus) return;
     keterangan = keterangan || '';
+    var upBtn = document.getElementById('btnSaveUpdateStatus');
+    if (upBtn) upBtn.disabled = true;
     showLoading();
     google.script.run
         .withSuccessHandler(function (r) {
             hideLoading();
+            if (upBtn) upBtn.disabled = false;
             if (handleUnauthorized(r)) return;
             if (r && r.status === 'success') {
+                closeUpdateStatusModal();
                 invalidateClientCache('all');
                 showToast(r.message, 'success');
                 loadData(true);
@@ -936,7 +953,11 @@ function handleStatusChange(id, newStatus, keterangan, tglSkpp, noSkpp, extraMet
             }
             else showToast((r && r.message) ? r.message : 'Gagal memperbarui status.', 'error');
         })
-        .withFailureHandler(function (e) { hideLoading(); showToast('Gagal: ' + e.message, 'error'); })
+        .withFailureHandler(function (e) {
+            hideLoading();
+            if (upBtn) upBtn.disabled = false;
+            showToast('Gagal: ' + e.message, 'error');
+        })
         .updateDataStatus(SESSION.token, id, newStatus, keterangan, tglSkpp, noSkpp, extraMeta || null);
 }
 

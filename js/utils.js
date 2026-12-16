@@ -6,6 +6,14 @@ function formatRupiah(num) {
     return 'Rp ' + n.toLocaleString('id-ID');
 }
 
+function normalizeStatusClient(rawStatus) {
+    var st = String(rawStatus || '').trim();
+    if (!st || st === 'Pending') return 'Menunggu Verifikasi';
+    if (st === 'Diterima') return 'Selesai';
+    if (st === 'Ditolak') return 'Revisi (TMS)';
+    return st;
+}
+
 function getPegawaiBadge(statusPegawai) {
     var sp = String(statusPegawai || '').trim().toUpperCase();
     if (sp === 'PNS') return '<span class="pegawai-badge pns">PNS</span>';

@@ -170,7 +170,11 @@ function isCacheFresh(ts) {
 
 function invalidateClientCache(scope) {
     var s = scope || 'all';
-    if (s === 'all' || s === 'data') { CLIENT_CACHE.data = null; CLIENT_CACHE.dataAt = 0; }
+    if (s === 'all' || s === 'data') {
+        CLIENT_CACHE.data = null;
+        CLIENT_CACHE.dataAt = 0;
+        if (typeof nipLookupCache !== 'undefined') nipLookupCache = {};
+    }
     if (s === 'all' || s === 'recap') { CLIENT_CACHE.recap = null; CLIENT_CACHE.recapAt = 0; }
     if (s === 'all' || s === 'dashboard') { CLIENT_CACHE.dashboard = {}; }
 }
@@ -181,6 +185,7 @@ function clearAppState() {
     filteredData = [];
     monthlyRecapData = [];
     rawRecapEntries = [];
+    if (typeof rekapFilterInitialized !== 'undefined') rekapFilterInitialized = false;
     allUsers = [];
     lastDashboardStats = null;
     parsedImportRows = [];

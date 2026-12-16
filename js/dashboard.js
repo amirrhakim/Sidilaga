@@ -212,7 +212,7 @@ function renderDonutChart(stats) {
         var h = '<circle cx="90" cy="90" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="20" stroke-dasharray="' + dl + ' ' + dg + '" stroke-dashoffset="-' + off + '" style="transition:stroke-dasharray 1s ease,stroke-dashoffset 1s ease;" />';
         off += dl; return h;
     }).join('');
-    c.innerHTML = '<svg class="donut-svg" viewBox="0 0 180 180"><circle cx="90" cy="90" r="' + r + '" fill="none" stroke="rgba(0,0,0,0.06)" stroke-width="20" />' + paths + '<text x="90" y="85" text-anchor="middle" class="donut-center-text">' + stats.totalKeseluruhan + '</text><text x="90" y="102" text-anchor="middle" class="donut-center-label">TOTAL</text></svg><div class="donut-legend">' + segs.map(function (s) { return '<div class="legend-item"><div class="legend-dot" style="background:' + s.color + ';"></div><span>' + s.label + ': <strong>' + s.value + '</strong></span></div>'; }).join('') + '</div>';
+    c.innerHTML = '<svg class="donut-svg" viewBox="0 0 180 180"><circle cx="90" cy="90" r="' + r + '" fill="none" stroke="rgba(0,0,0,0.06)" stroke-width="20" />' + paths + '<text x="90" y="85" text-anchor="middle" class="donut-center-text">' + Number(stats.totalKeseluruhan || 0).toLocaleString('id-ID') + '</text><text x="90" y="102" text-anchor="middle" class="donut-center-label">TOTAL</text></svg><div class="donut-legend">' + segs.map(function (s) { return '<div class="legend-item"><div class="legend-dot" style="background:' + s.color + ';"></div><span>' + s.label + ': <strong>' + s.value + '</strong></span></div>'; }).join('') + '</div>';
 }
 
 var CABDIS_ORDER = [
@@ -313,11 +313,13 @@ function downloadSkppTemplate() {
         return;
     }
     var headers = ['NO', 'NIP', 'NAMA', 'ASAL SEKOLAH', 'JABATAN', 'KAB/KOTA', 'KEPENTINGAN', 'TGL SKPP', 'NO SKPP', 'KETERANGAN'];
-    var sample = [1, '196808041992031001', 'Contoh Nama Pegawai, S.Pd', 'SMAN 1 Medan', 'Guru', 'Kota Medan', 'Pensiun (BUP / APS / Uzur)', '2026-01-15', '800/001/SKPP/2026', 'Arsip Januari 2026'];
+    var sample = [1, '196808041992031001', 'Contoh Nama Pegawai, S.Pd', 'SMAN 1 Medan', 'Guru', 'Kota Medan', 'Pensiun (BUP / APS / Uzur)', '15/01/2026', '800/001/SKPP/2026', 'Arsip Januari 2026'];
     var ws = XLSX.utils.aoa_to_sheet([headers, sample]);
-    // Pastikan NIP (kolom B / index 1) bertipe teks murni
+    // Pastikan NIP (kolom B / index 1) dan TGL SKPP (kolom H / index 7) bertipe teks murni
     var nipRef = XLSX.utils.encode_cell({ r: 1, c: 1 });
     if (ws[nipRef]) { ws[nipRef].t = 's'; ws[nipRef].z = '@'; }
+    var tglRef = XLSX.utils.encode_cell({ r: 1, c: 7 });
+    if (ws[tglRef]) { ws[tglRef].t = 's'; ws[tglRef].z = '@'; }
     ws['!cols'] = [
         { wch: 6 }, { wch: 22 }, { wch: 28 }, { wch: 30 }, { wch: 20 },
         { wch: 22 }, { wch: 28 }, { wch: 14 }, { wch: 24 }, { wch: 26 }
@@ -614,7 +616,15 @@ function handleRepairExistingData() {
 function handleImportFileSelect(event) {
     var file = event.target.files && event.target.files[0];
     if (!file) return;
+    var extM = String(file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+    var ext = extM ? extM[1] : '';
+    if (['xlsx', 'xls', 'csv'].indexOf(ext) === -1) {
+        event.target.value = '';
+        showToast('Format file tidak didukung. Pilih file Excel (.xlsx, .xls) atau .csv.', 'error');
+        return;
+    }
     if (typeof XLSX === 'undefined') {
+        event.target.value = '';
         showToast('Pustaka Excel (SheetJS) belum termuat.', 'error');
         return;
     }
@@ -623,6 +633,7 @@ function handleImportFileSelect(event) {
     var reader = new FileReader();
     reader.onerror = function () {
         hideLoading();
+        event.target.value = '';
         showToast('Gagal membaca file dari perangkat. Pastikan file tidak rusak atau sedang terbuka.', 'error');
     };
     reader.onload = function (e) {
@@ -689,6 +700,7 @@ function handleImportFileSelect(event) {
                 .getExistingSkppKeys(SESSION.token);
         } catch (err) {
             hideLoading();
+            event.target.value = '';
             showToast('Gagal membaca file Excel: ' + err.message, 'error');
         }
     };
@@ -801,7 +813,20 @@ function executeSkppImport() {
                     hideLoading();
                     showToast('Gagal mengimpor: ' + err.message, 'error', 'Import Gagal');
                 })
-                .importSkppBatch(SESSION.token, validRows, {
+                .importSkppBatch(SESSION.token, validRows.map(function (r) {
+                    return {
+                        nama: r.nama,
+                        nip: r.nip,
+                        statusPegawai: r.statusPegawai,
+                        jabatan: r.jabatan,
+                        kabKota: r.kabKota,
+                        asalSekolah: r.asalSekolah,
+                        kepentingan: r.kepentingan,
+                        tglSkpp: r.tglSkpp,
+                        noSkpp: r.noSkpp,
+                        keterangan: r.keterangan
+                    };
+                }), {
                     defaultStatus: defaultStatus,
                     defaultKategori: 'Penghentian Gaji & SKPP'
                 });
