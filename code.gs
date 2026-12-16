@@ -239,10 +239,23 @@ function doGet(e) {
       timestamp: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss')
     })).setMimeType(ContentService.MimeType.JSON);
   }
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('SIDILAGA - Sistem Digital Layanan Gaji | Disdikprovsu')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  try {
+    return HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('SIDILAGA - Sistem Digital Layanan Gaji | Disdikprovsu')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  } catch (htmlErr) {
+    return HtmlService.createHtmlOutput(
+      '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>SIDILAGA API — Disdikprovsu</title></head>' +
+      '<body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f4f7fe;color:#1a237e;">' +
+      '<div style="background:#fff;padding:28px 32px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,0.08);max-width:440px;text-align:center;">' +
+      '<h2 style="margin:0 0 8px;">SIDILAGA Backend API Aktif</h2>' +
+      '<p style="color:#475569;font-size:14px;line-height:1.5;margin:0 0 18px;">Layanan API Google Apps Script SIDILAGA berjalan normal. Silakan buka portal resmi SIDILAGA di bawah ini:</p>' +
+      '<a href="https://sidilaga-disdik.vercel.app/" style="display:inline-block;background:#1a237e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600;">Buka Portal SIDILAGA</a>' +
+      '</div></body></html>'
+    ).setTitle('SIDILAGA API — Disdikprovsu');
+  }
 }
 
 // ============================================================
@@ -1131,11 +1144,11 @@ function destroySession(token) {
 
 function login(username, password) {
   try {
-    if (!username || !password) {
+    const uIn = String(username || '').trim().toLowerCase();
+    const pIn = String(password || '').trim();
+    if (!uIn || !pIn) {
       return { status: 'error', message: 'Username dan password harus diisi.' };
     }
-    const uIn = String(username).trim().toLowerCase();
-    const pIn = String(password).trim();
 
     // Proteksi brute-force: maks 5 percobaan gagal per username dalam 5 menit
     const cache = CacheService.getScriptCache();

@@ -210,10 +210,20 @@ function clearAppState() {
     }
 }
 
+function safeSessionGet(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSessionSet(key, val) {
+    try { sessionStorage.setItem(key, val); } catch (e) { /* mode privat / storage diblokir */ }
+}
+function safeSessionRemove(key) {
+    try { sessionStorage.removeItem(key); } catch (e) { /* mode privat / storage diblokir */ }
+}
+
 function handleUnauthorized(res) {
     if (res && res.code === 'UNAUTHORIZED') {
         SESSION = { token: null, username: null, role: null, nama: null };
-        sessionStorage.removeItem('session');
+        safeSessionRemove('session');
         clearAppState();
         showLogin();
         showToast(res.message || 'Sesi Anda telah berakhir. Silakan login kembali.', 'warning', 'Sesi Berakhir');

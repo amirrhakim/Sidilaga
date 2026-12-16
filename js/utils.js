@@ -1,6 +1,12 @@
 // ============================================================
 // HELPER V.3: PNS/PPPK, STS, CHECKLIST SOP, RESI QR, AUDIT TRAIL
 // ============================================================
+function sanitizeNipField(inputEl) {
+    if (!inputEl) return;
+    var clean = String(inputEl.value || '').replace(/\D/g, '').slice(0, 18);
+    if (inputEl.value !== clean) inputEl.value = clean;
+}
+
 function formatRupiah(num) {
     var n = parseInt(String(num === undefined || num === null ? '0' : num).replace(/\D/g, ''), 10) || 0;
     return 'Rp ' + n.toLocaleString('id-ID');
@@ -543,7 +549,7 @@ function renderPagination(containerId, totalPages, currentPage, onPageChange) {
     if (endP < totalPages) { if (endP < totalPages - 1) html += '<button disabled>...</button>'; html += '<button class="pg-btn" data-page="' + totalPages + '">' + totalPages + '</button>'; }
     html += '<button ' + (currentPage === totalPages ? 'disabled' : '') + ' class="pg-next"><span class="material-icons-round" style="font-size:16px">chevron_right</span></button>';
     c.innerHTML = html;
-    c.querySelectorAll('.pg-btn').forEach(function (b) { b.addEventListener('click', function () { var p = parseInt(b.dataset.page); if (p && p !== currentPage) onPageChange(p); }); });
+    c.querySelectorAll('.pg-btn').forEach(function (b) { b.addEventListener('click', function () { var p = parseInt(b.dataset.page, 10); if (p && p !== currentPage) onPageChange(p); }); });
     var prev = c.querySelector('.pg-prev'); if (prev) prev.addEventListener('click', function () { if (currentPage > 1) onPageChange(currentPage - 1); });
     var next = c.querySelector('.pg-next'); if (next) next.addEventListener('click', function () { if (currentPage < totalPages) onPageChange(currentPage + 1); });
 }

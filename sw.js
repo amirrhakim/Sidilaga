@@ -1,18 +1,18 @@
-const CACHE_NAME = 'sidilaga-v4-static-5';
+const CACHE_NAME = 'sidilaga-v4-static-6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/css/styles.css?v=4.2.3',
+  '/css/styles.css?v=4.2.4',
   '/assets/logo-sumut.png',
   '/assets/logo-disdik.png',
-  '/js/api.js?v=4.2.3',
-  '/js/utils.js?v=4.2.3',
-  '/js/auth.js?v=4.2.3',
-  '/js/input.js?v=4.2.3',
-  '/js/data.js?v=4.2.3',
-  '/js/rekap.js?v=4.2.3',
-  '/js/dashboard.js?v=4.2.3'
+  '/js/api.js?v=4.2.4',
+  '/js/utils.js?v=4.2.4',
+  '/js/auth.js?v=4.2.4',
+  '/js/input.js?v=4.2.4',
+  '/js/data.js?v=4.2.4',
+  '/js/rekap.js?v=4.2.4',
+  '/js/dashboard.js?v=4.2.4'
 ];
 
 self.addEventListener('install', function (event) {

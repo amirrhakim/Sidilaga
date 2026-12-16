@@ -17,7 +17,7 @@ function handleLogin(e) {
             btn.disabled = false;
             if (result && result.status === 'success') {
                 SESSION = { token: result.token, username: result.username, role: result.role, nama: result.nama };
-                sessionStorage.setItem('session', JSON.stringify(SESSION));
+                safeSessionSet('session', JSON.stringify(SESSION));
                 showApp();
                 showToast('Selamat datang, ' + result.nama + '!', 'success');
             } else {
@@ -51,7 +51,7 @@ function handleLogout() {
                 google.script.run.logout(SESSION.token);
             }
             SESSION = { token: null, username: null, role: null, nama: null };
-            sessionStorage.removeItem('session');
+            safeSessionRemove('session');
             clearAppState();
             showLogin();
             showToast('Anda telah keluar dari sistem dengan aman.', 'info', 'Sampai Jumpa');
@@ -87,7 +87,7 @@ function handleChangeOwnPassword(e) {
             if (r && r.status === 'success') {
                 if (r.newToken) {
                     SESSION.token = r.newToken;
-                    sessionStorage.setItem('session', JSON.stringify(SESSION));
+                    safeSessionSet('session', JSON.stringify(SESSION));
                 }
                 showToast(r.message, 'success');
                 closeChangeOwnPwModal();
@@ -103,7 +103,7 @@ function handleChangeOwnPassword(e) {
 }
 
 function tryResumeSession() {
-    const saved = sessionStorage.getItem('session');
+    const saved = safeSessionGet('session');
     if (!saved) { showLogin(); return; }
 
     try {
@@ -118,18 +118,18 @@ function tryResumeSession() {
                     SESSION = { token: parsed.token, username: result.username, role: result.role, nama: result.nama };
                     showApp();
                 } else {
-                    sessionStorage.removeItem('session');
+                    safeSessionRemove('session');
                     showLogin();
                 }
             })
             .withFailureHandler(function () {
                 hideLoading();
-                sessionStorage.removeItem('session');
+                safeSessionRemove('session');
                 showLogin();
             })
             .checkSession(parsed.token);
     } catch (e) {
-        sessionStorage.removeItem('session');
+        safeSessionRemove('session');
         showLogin();
     }
 }
@@ -256,6 +256,8 @@ function buildTrackingCardHtml(item) {
         '</div>';
 }
 
+var publicSearchSeq = 0;
+
 function handlePublicSearch() {
     var keyword = document.getElementById('publicSearchInput').value.trim();
     var resultsDiv = document.getElementById('publicSearchResults');
@@ -266,9 +268,11 @@ function handlePublicSearch() {
         resultsDiv.innerHTML = '<p style="text-align:center;color:var(--text-muted);font-size:13px;padding:16px;">Masukkan ID Registrasi lengkap (ASN-...), minimal 8 digit NIP, atau minimal 4 huruf Nama.</p>';
         return;
     }
+    var reqId = ++publicSearchSeq;
     resultsDiv.innerHTML = '<p style="text-align:center;color:var(--text-muted);font-size:13px;padding:16px;">Melacak progres berkas Anda...</p>';
     google.script.run
         .withSuccessHandler(function (result) {
+            if (reqId !== publicSearchSeq) return;
             if (!result || result.status === 'error') {
                 resultsDiv.innerHTML = '<p style="text-align:center;color:var(--accent-red);font-size:13px;padding:16px;">' + escapeHtml((result && result.message) || 'Terjadi kesalahan saat melacak.') + '</p>';
                 return;
@@ -283,6 +287,7 @@ function handlePublicSearch() {
             resultsDiv.innerHTML = notice + result.data.map(buildTrackingCardHtml).join('');
         })
         .withFailureHandler(function (err) {
+            if (reqId !== publicSearchSeq) return;
             resultsDiv.innerHTML = '<p style="text-align:center;color:var(--accent-red);font-size:13px;padding:16px;">Gagal melacak: ' + escapeHtml(err.message) + '</p>';
         })
         .searchPublicData(keyword);

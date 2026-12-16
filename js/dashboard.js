@@ -985,7 +985,7 @@ function setRating(groupId, val) {
     var group = document.getElementById(groupId);
     group.dataset.value = val;
     group.querySelectorAll('.fb-star').forEach(function (s) {
-        s.classList.toggle('active', parseInt(s.dataset.val) <= val);
+        s.classList.toggle('active', parseInt(s.dataset.val, 10) <= val);
     });
 }
 
@@ -1006,10 +1006,10 @@ function resetFeedbackForm() {
 
 function handleFeedbackSubmit(e) {
     e.preventDefault();
-    var r1 = parseInt(document.getElementById('fbRating1').dataset.value) || 0;
-    var r2 = parseInt(document.getElementById('fbRating2').dataset.value) || 0;
-    var r3 = parseInt(document.getElementById('fbRating3').dataset.value) || 0;
-    var r4 = parseInt(document.getElementById('fbRating4').dataset.value) || 0;
+    var r1 = parseInt(document.getElementById('fbRating1').dataset.value, 10) || 0;
+    var r2 = parseInt(document.getElementById('fbRating2').dataset.value, 10) || 0;
+    var r3 = parseInt(document.getElementById('fbRating3').dataset.value, 10) || 0;
+    var r4 = parseInt(document.getElementById('fbRating4').dataset.value, 10) || 0;
 
     if (r1 === 0 || r2 === 0 || r3 === 0 || r4 === 0) {
         showToast('Mohon isi semua penilaian (skala 1-5).', 'error');

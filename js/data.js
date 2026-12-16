@@ -417,6 +417,8 @@ function handleBatchComplete() {
 function renderDataTable() {
     var tbody = document.getElementById('dataBody');
     var totalPages = Math.ceil(filteredData.length / ROWS_PER_PAGE);
+    if (totalPages > 0 && currentDataPage > totalPages) currentDataPage = totalPages;
+    if (currentDataPage < 1) currentDataPage = 1;
     var start = (currentDataPage - 1) * ROWS_PER_PAGE;
     var pageData = filteredData.slice(start, start + ROWS_PER_PAGE);
     var role = SESSION.role;
