@@ -1611,6 +1611,12 @@ function addSekolahToMasterIfMissing(kabKota, namaSekolah) {
       if (exists) return false;
     }
     sheet.appendRow([sanitizeSheetText(kabClean), sanitizeSheetText(sekClean)]);
+    _sekolahMapMemo = null;
+    try {
+      CacheService.getScriptCache().remove('SIDILAGA_SEKOLAH_MAP_V1');
+    } catch (ce) {
+      // Abaikan error cache
+    }
     return true;
   } catch (e) {
     Logger.log('addSekolahToMasterIfMissing error: ' + e.message);
